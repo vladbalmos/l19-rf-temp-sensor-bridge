@@ -14,4 +14,4 @@ cmake_minimum_required(VERSION 3.20.0)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(l19-rf-temp-sensor LANGUAGES C)
 
-target_sources(app PRIVATE src/main.c src/http.c src/ping.c src/wifi.c)
+target_sources(app PRIVATE src/main.c src/status_led.c src/net_common.c src/wifi.c src/tcp_server.c src/net.c)

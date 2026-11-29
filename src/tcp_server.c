@@ -1,0 +1,160 @@
+#include "tcp_server.h"
+#include "net_common.h"
+
+#include <zephyr/net/socket.h>
+#include <zephyr/logging/log.h>
+
+LOG_MODULE_REGISTER(tcp_server);
+
+#define TCP_SERVER_RETRY_SLEEP_MS 1000
+#define PORT 3000
+
+#define CLIENT_RECV_TIMEOUT_S 2
+#define CLIENT_DATA_BUFF_LEN 1024
+#define TCP_MSG_ERROR_TOO_MUCH_DATA "TOO MUCH DATA\n"
+#define TCP_MSG_OK "OK\n"
+
+static uint8_t client_buf[CLIENT_DATA_BUFF_LEN];
+
+/*
+ * Send the whole buffer, looping over partial sends.
+ * Stops at the first error.
+ */
+static void safe_send(int *client_sock, const char *msg, size_t len)
+{
+    size_t total_sent = 0;
+
+    while (total_sent < len)
+    {
+        ssize_t sent = zsock_send(*client_sock, msg + total_sent, len - total_sent, 0);
+
+        if (sent <= 0)
+        {
+            LOG_ERR("Send failed after %zu/%zu bytes (%d)", total_sent, len, sent < 0 ? -errno : 0);
+            return;
+        }
+
+        total_sent += (size_t)sent;
+    }
+}
+
+void process_client(int *client_sock)
+{
+    ssize_t received = 0;
+    uint16_t message_len = 0;
+
+    received = zsock_recv(*client_sock, &message_len, sizeof(message_len), ZSOCK_MSG_WAITALL);
+    if (received != sizeof(message_len))
+    {
+        LOG_ERR("Unable to read payload size: %zd", received);
+        return;
+    }
+    message_len = net_ntohs(message_len);
+
+    if (message_len > (CLIENT_DATA_BUFF_LEN - 1))
+    {
+        LOG_ERR("Payload size too big: %d. Max: %d", message_len, CLIENT_DATA_BUFF_LEN - 1);
+        safe_send(client_sock, TCP_MSG_ERROR_TOO_MUCH_DATA, strlen(TCP_MSG_ERROR_TOO_MUCH_DATA));
+        return;
+    }
+
+    /* Block until exactly message_len bytes arrive; bytes after them are left unread. */
+    if (message_len > 0)
+    {
+        received = zsock_recv(*client_sock, client_buf, message_len, ZSOCK_MSG_WAITALL);
+        if (received != message_len)
+        {
+            LOG_ERR("Incomplete payload: got %zd of %d bytes (%d)", received, message_len,
+                    received < 0 ? -errno : 0);
+            return;
+        }
+    }
+    client_buf[message_len] = '\0';
+
+    LOG_INF("Received: %s", client_buf);
+    safe_send(client_sock, TCP_MSG_OK, strlen(TCP_MSG_OK));
+}
+
+void handle_clients(int *sock)
+{
+    struct net_sockaddr client_addr;
+    net_socklen_t client_addr_len = sizeof(client_addr);
+    struct net_sockaddr_in *sin = NULL;
+    struct zsock_timeval tv = {
+        .tv_sec = CLIENT_RECV_TIMEOUT_S,
+        .tv_usec = 0};
+    char addr_str[NET_INET_ADDRSTRLEN] = {0};
+    int client = 0;
+
+    while (1)
+    {
+        client = zsock_accept(*sock, &client_addr, &client_addr_len);
+
+        if (client < 0)
+        {
+            LOG_ERR("TCP accept error (%d)", -errno);
+            continue;
+        }
+
+        if (zsock_setsockopt(client, ZSOCK_SOL_SOCKET, ZSOCK_SO_RCVTIMEO, &tv, sizeof(tv)) < 0)
+        {
+            LOG_ERR("Failed to set receive timeout on client: %d", -errno);
+            zsock_close(client);
+            continue;
+        }
+
+        sin = net_sin(&client_addr);
+        zsock_inet_ntop(NET_AF_INET, &sin->sin_addr, addr_str, sizeof(addr_str));
+        LOG_INF("Client %s connected", addr_str);
+
+        process_client(&client);
+
+        zsock_close(client);
+    }
+}
+
+void tcp_server_start(void)
+{
+    struct sockaddr_in addr = {
+        .sin_family = AF_INET,
+        .sin_port = htons(PORT),
+        .sin_addr.s_addr = htonl(INADDR_ANY),
+    };
+    int server_socket;
+    int result = 0;
+
+    while (1)
+    {
+        LOG_INF("Waiting for wifi");
+        net_wait_for_wifi();
+
+        LOG_INF("Starting TCP server");
+        server_socket = zsock_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+
+        if (server_socket < 0)
+        {
+            LOG_ERR("Failed to create socket: %d", errno);
+            k_msleep(TCP_SERVER_RETRY_SLEEP_MS);
+            continue;
+        }
+
+        result = zsock_bind(server_socket, (struct sockaddr *)&addr, sizeof(addr));
+        if (result < 0)
+        {
+            LOG_ERR("Failed to bind socket: %d", errno);
+            k_msleep(TCP_SERVER_RETRY_SLEEP_MS);
+            continue;
+        }
+
+        result = zsock_listen(server_socket, 1);
+        if (result < 0)
+        {
+            LOG_ERR("Failed to listen: %d", errno);
+            k_msleep(TCP_SERVER_RETRY_SLEEP_MS);
+            continue;
+        }
+
+        LOG_INF("Waiting for clients");
+        handle_clients(&server_socket);
+    }
+}

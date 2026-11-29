@@ -1,3 +1,7 @@
-#pragma once
+#ifndef WIFI_H_
+#define WIFI_H_
 
-void wifi_connect(const char *ssid, const char *psk);
+void wifi_start_ap(void);
+void wifi_connect(void);
+
+#endif
