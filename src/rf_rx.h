@@ -13,6 +13,18 @@
  * chip. Run 'rx start' after using them.
  */
 
+/* rssi_dbm value when no RSSI sample landed inside a pulse of the frame. */
+#define RF_RX_RSSI_NONE INT16_MIN
+
+struct rf_rx_reading
+{
+    struct gt_wt02_reading sensor;
+    /* Signal strength of the strongest copy, or RF_RX_RSSI_NONE. */
+    int16_t rssi_dbm;
+    /* Valid copies of this transmission received (the sensor repeats each frame). */
+    uint8_t copies;
+};
+
 /* Configure the CC1101 for OOK, enter RX and start decoding. */
 int rf_rx_start(void);
 
@@ -21,8 +33,8 @@ int rf_rx_stop(void);
 
 /*
  * Latest valid reading. Returns -ENODATA if nothing has been received yet.
- * age_ms (optional) is the time since it was received.
+ * age_ms (optional) is the time since the last copy was received.
  */
-int rf_rx_get_latest(struct gt_wt02_reading *reading, int64_t *age_ms);
+int rf_rx_get_latest(struct rf_rx_reading *reading, int64_t *age_ms);
 
 #endif

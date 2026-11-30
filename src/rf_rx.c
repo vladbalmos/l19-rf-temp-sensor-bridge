@@ -2,11 +2,22 @@
  * 433 MHz sensor receiver.
  *
  *   CC1101 (OOK, async serial) --GDO2--> edge ISR --rows--> thread --> latest reading
+ *                                            |                 ^
+ *                                       pulse started          | peak RSSI
+ *                                            v                 |
+ *                                       RSSI thread --SPI read-+
  *
  * The ISR measures how long each high/low level lasted and feeds the
  * GT-WT02 pulse demodulator. Rows with a plausible length go through a
  * message queue to a thread, which checks the checksum, drops the repeated
  * copies of a transmission and logs new readings.
+ *
+ * Signal strength: the CC1101's RSSI register is live, so it shows the
+ * sensor only while a pulse is on the air and the noise floor in the gaps.
+ * SPI cannot be used from the ISR, so when a pulse starts in a row that
+ * already looks like a frame, the ISR wakes a high-priority thread that
+ * reads RSSI while the pulse is still on. The strongest sample travels with
+ * the row to the decoding thread.
  *
  * Shell: rx start | stop | last | stats | raw
  */
@@ -37,14 +48,37 @@ LOG_MODULE_REGISTER(rf_rx, LOG_LEVEL_INF);
 #define RAW_MIN_BITS 20
 #define RAW_HIGH BIT(31)
 
+/*
+ * RSSI sampling. Pulses only trigger a sample once the row has this many
+ * bits, so noise (which rarely makes even a few valid bits) costs nothing.
+ */
+#define RSSI_MIN_BITS 8
+/*
+ * Wait this long after the pulse starts before reading, so the RSSI has
+ * settled on the carrier. Pulses are about 500 us; check 'rx raw' for the
+ * real width before raising it.
+ */
+#define RSSI_SETTLE_US 100
+#define RSSI_THREAD_STACK_SIZE 1024
+/* Cooperative, so it runs as soon as the ISR wakes it, ahead of all preemptible threads. */
+#define RSSI_THREAD_PRIORITY K_PRIO_COOP(4)
+
 struct row
 {
     uint64_t bits;
     uint8_t nbits;
+    int16_t rssi_dbm; /* strongest sample during the row's pulses, or RF_RX_RSSI_NONE */
 };
 
 K_MSGQ_DEFINE(row_queue, sizeof(struct row), ROW_QUEUE_LEN, 8);
 static K_MUTEX_DEFINE(control_lock);
+
+/* Wakes the RSSI thread. Max count 1: pulses arriving while it is busy are skipped. */
+static K_SEM_DEFINE(rssi_sem, 0, 1);
+/* Strongest RSSI of the row in progress. Written by the RSSI thread, taken by the ISR at row end. */
+static atomic_t row_rssi_peak = ATOMIC_INIT(RF_RX_RSSI_NONE);
+static volatile uint32_t rssi_samples;
+static volatile uint32_t rssi_late;
 
 /* ISR state. Only touched by the ISR while the interrupt is enabled. */
 static struct gpio_callback gdo2_cb;
@@ -66,7 +100,7 @@ static bool raw_capture_valid;
 static struct k_spinlock data_lock;
 static bool running;
 static bool have_latest;
-static struct gt_wt02_reading latest;
+static struct rf_rx_reading latest;
 static uint64_t latest_frame;
 static int64_t latest_time;
 static struct
@@ -98,6 +132,7 @@ static void gdo2_edge(const struct device *port, struct gpio_callback *cb, gpio_
     {
         /* An edge was missed, so this duration belongs to no known level. */
         gt_wt02_ppm_reset(&ppm);
+        atomic_set(&row_rssi_peak, RF_RX_RSSI_NONE);
         last_level = level;
         return;
     }
@@ -108,8 +143,16 @@ static void gdo2_edge(const struct device *port, struct gpio_callback *cb, gpio_
 
     if (!gt_wt02_ppm_feed(&ppm, !level, us, &row.bits, &row.nbits))
     {
+        /* A pulse just started inside what looks like a frame: measure it. */
+        if (level == 1 && ppm.nbits >= RSSI_MIN_BITS)
+        {
+            k_sem_give(&rssi_sem);
+        }
         return;
     }
+
+    /* The row ended: it takes the peak, and the next row starts without one. */
+    row.rssi_dbm = (int16_t)atomic_set(&row_rssi_peak, RF_RX_RSSI_NONE);
 
     if (row.nbits >= RAW_MIN_BITS)
     {
@@ -133,7 +176,59 @@ static void gdo2_edge(const struct device *port, struct gpio_callback *cb, gpio_
     }
 }
 
+/* ───────────────────────────── RSSI thread ───────────────────────────── */
+
+static void rssi_thread(void *p1, void *p2, void *p3)
+{
+    ARG_UNUSED(p1);
+    ARG_UNUSED(p2);
+    ARG_UNUSED(p3);
+
+    for (;;)
+    {
+        atomic_val_t peak;
+        int dbm;
+
+        k_sem_take(&rssi_sem, K_FOREVER);
+        k_busy_wait(RSSI_SETTLE_US);
+
+        /*
+         * Keep the sample only if the pulse was on both before and after
+         * the read. Otherwise it may contain the gap's noise floor.
+         */
+        if (cc1101_gdo2_get() != 1 || cc1101_read_rssi_dbm(&dbm) != 0 || cc1101_gdo2_get() != 1)
+        {
+            rssi_late++;
+            continue;
+        }
+        rssi_samples++;
+
+        do
+        {
+            peak = atomic_get(&row_rssi_peak);
+            if (dbm <= peak)
+            {
+                break;
+            }
+        } while (!atomic_cas(&row_rssi_peak, peak, dbm));
+    }
+}
+
+K_THREAD_DEFINE(rssi_tid, RSSI_THREAD_STACK_SIZE, rssi_thread, NULL, NULL, NULL, RSSI_THREAD_PRIORITY, 0, 0);
+
 /* ───────────────────────────── decoding thread ───────────────────────────── */
+
+static void format_rssi(char *buf, size_t len, int16_t rssi_dbm)
+{
+    if (rssi_dbm == RF_RX_RSSI_NONE)
+    {
+        snprintk(buf, len, "not measured");
+    }
+    else
+    {
+        snprintk(buf, len, "%d dBm", rssi_dbm);
+    }
+}
 
 static void format_temp(char *buf, size_t len, int16_t temp_dc)
 {
@@ -181,10 +276,18 @@ static void handle_row(const struct row *row)
             if (have_latest && frame == latest_frame && now - latest_time < REPEAT_WINDOW_MS)
             {
                 stats.repeats++;
+                if (latest.copies < UINT8_MAX)
+                {
+                    latest.copies++;
+                }
+                /* RF_RX_RSSI_NONE is INT16_MIN, so any measured value wins. */
+                latest.rssi_dbm = MAX(latest.rssi_dbm, row->rssi_dbm);
             }
             else
             {
-                latest = reading;
+                latest.sensor = reading;
+                latest.rssi_dbm = row->rssi_dbm;
+                latest.copies = 1;
                 latest_frame = frame;
                 have_latest = true;
                 is_new = true;
@@ -197,11 +300,13 @@ static void handle_row(const struct row *row)
     {
         char temp[16];
         char humidity[24];
+        char rssi[16];
 
         format_temp(temp, sizeof(temp), reading.temp_dc);
         format_humidity(humidity, sizeof(humidity), reading.humidity);
-        LOG_INF("GT-WT02 id 0x%02x ch %u: %s, %s, battery %s%s", reading.id, reading.channel, temp, humidity,
-                reading.battery_low ? "LOW" : "ok", reading.button ? " (button)" : "");
+        format_rssi(rssi, sizeof(rssi), row->rssi_dbm);
+        LOG_INF("GT-WT02 id 0x%02x ch %u: %s, %s, battery %s%s, RSSI %s", reading.id, reading.channel, temp,
+                humidity, reading.battery_low ? "LOW" : "ok", reading.button ? " (button)" : "", rssi);
     }
     else if (result != GT_WT02_OK)
     {
@@ -246,6 +351,7 @@ int rf_rx_start(void)
     if (ret == 0)
     {
         gt_wt02_ppm_reset(&ppm);
+        atomic_set(&row_rssi_peak, RF_RX_RSSI_NONE);
         last_level = cc1101_gdo2_get();
         last_edge_cycles = k_cycle_get_32();
         ret = cc1101_gdo2_irq_enable(&gdo2_cb, gdo2_edge);
@@ -279,7 +385,7 @@ int rf_rx_stop(void)
     return ret != 0 ? ret : idle_ret;
 }
 
-int rf_rx_get_latest(struct gt_wt02_reading *reading, int64_t *age_ms)
+int rf_rx_get_latest(struct rf_rx_reading *reading, int64_t *age_ms)
 {
     int ret = -ENODATA;
 
@@ -334,10 +440,11 @@ static int cmd_stop(const struct shell *sh, size_t argc, char **argv)
 
 static int cmd_last(const struct shell *sh, size_t argc, char **argv)
 {
-    struct gt_wt02_reading reading;
+    struct rf_rx_reading reading;
     int64_t age_ms;
     char temp[16];
     char humidity[24];
+    char rssi[16];
 
     ARG_UNUSED(argc);
     ARG_UNUSED(argv);
@@ -348,14 +455,16 @@ static int cmd_last(const struct shell *sh, size_t argc, char **argv)
         return 0;
     }
 
-    format_temp(temp, sizeof(temp), reading.temp_dc);
-    format_humidity(humidity, sizeof(humidity), reading.humidity);
-    shell_print(sh, "ID          0x%02x", reading.id);
-    shell_print(sh, "Channel     %u", reading.channel);
+    format_temp(temp, sizeof(temp), reading.sensor.temp_dc);
+    format_humidity(humidity, sizeof(humidity), reading.sensor.humidity);
+    format_rssi(rssi, sizeof(rssi), reading.rssi_dbm);
+    shell_print(sh, "ID          0x%02x", reading.sensor.id);
+    shell_print(sh, "Channel     %u", reading.sensor.channel);
     shell_print(sh, "Temperature %s", temp);
     shell_print(sh, "Humidity    %s", humidity);
-    shell_print(sh, "Battery     %s", reading.battery_low ? "LOW" : "ok");
-    shell_print(sh, "Button      %s", reading.button ? "pressed" : "no");
+    shell_print(sh, "Battery     %s", reading.sensor.battery_low ? "LOW" : "ok");
+    shell_print(sh, "Button      %s", reading.sensor.button ? "pressed" : "no");
+    shell_print(sh, "RSSI        %s (strongest of %u copies)", rssi, reading.copies);
     shell_print(sh, "Received    %d s ago", (int)(age_ms / 1000));
     return 0;
 }
@@ -403,6 +512,8 @@ static int cmd_stats(const struct shell *sh, size_t argc, char **argv)
     shell_print(sh, "  bad checksum %u", bad_checksum);
     shell_print(sh, "  out of range %u", bad_range);
     shell_print(sh, "Queue drops   %u", queue_drops);
+    /* Many 'pulse ended' samples mean RSSI_SETTLE_US is too long for the sensor's pulses. */
+    shell_print(sh, "RSSI samples  %u (%u skipped: pulse ended before the read)", rssi_samples, rssi_late);
 
     prev_edges = edges;
     prev_time = now;
