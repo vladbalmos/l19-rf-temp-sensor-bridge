@@ -14,11 +14,12 @@
 
 LOG_MODULE_REGISTER(l19_rf_temp_sensor);
 
-#define STACKSIZE 1024
+#define STATUS_LED_THREAD_STACKSIZE 1024
+#define NET_THREAD_STACKSIZE 4096
 #define PRIORITY 7
 
-K_THREAD_DEFINE(status_led_thread_id, STACKSIZE, status_led_thread_start, NULL, NULL, NULL, PRIORITY, 0, 0);
-K_THREAD_DEFINE(net_id, 10240, net_start, NULL, NULL, NULL, PRIORITY, 0, 0);
+K_THREAD_DEFINE(status_led_thread_id, STATUS_LED_THREAD_STACKSIZE, status_led_thread_start, NULL, NULL, NULL, PRIORITY, 0, 0);
+K_THREAD_DEFINE(net_id, NET_THREAD_STACKSIZE, net_start, NULL, NULL, NULL, PRIORITY, 0, 0);
 
 /* Read one string setting and log it. Values are stored without a NUL terminator. */
 static void log_setting(const char *key)
