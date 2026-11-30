@@ -7,6 +7,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/net/net_event.h>
+#include <zephyr/net/net_if.h>
 #include <zephyr/net/wifi_mgmt.h>
 
 #define NET_EVENT_WIFI_MASK (NET_EVENT_WIFI_CONNECT_RESULT | NET_EVENT_WIFI_DISCONNECT_RESULT)
@@ -84,9 +85,20 @@ static void net_l4_event_handler(struct net_mgmt_event_callback *cb, uint64_t mg
     switch (mgmt_event)
     {
     case NET_EVENT_L4_CONNECTED:
-        LOG_INF("Network ready (IP address assigned)");
+    {
+        /* Logged so you know where to telnet to (port 23). */
+        char addr_str[NET_INET_ADDRSTRLEN] = "unknown";
+        struct net_in_addr *addr = net_if_ipv4_get_global_addr(iface, NET_ADDR_PREFERRED);
+
+        if (addr != NULL)
+        {
+            net_addr_ntop(NET_AF_INET, addr, addr_str, sizeof(addr_str));
+        }
+
+        LOG_INF("Network ready, IP address %s", addr_str);
         net_notify_wifi_is_up();
         break;
+    }
     case NET_EVENT_L4_DISCONNECTED:
         LOG_INF("Network lost");
         net_notify_wifi_is_down();
