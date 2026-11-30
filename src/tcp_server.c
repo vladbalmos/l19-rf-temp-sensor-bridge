@@ -1,9 +1,12 @@
 #include "tcp_server.h"
 #include "net_common.h"
 #include "kv_pair.h"
+#include "wifi_settings.h"
 
+#include <string.h>
 #include <zephyr/net/socket.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/settings/settings.h>
 
 LOG_MODULE_REGISTER(tcp_server);
 
@@ -16,6 +19,8 @@ LOG_MODULE_REGISTER(tcp_server);
 #define TCP_MSG_ERROR_KV_DUPLICATE "DUPLICATE KV PAIR\n"
 #define TCP_MSG_ERROR_KV_COUNT_EXCEEDED "KV PAIR COUNT EXCEEDED\n"
 #define TCP_MSG_ERROR_KV_MALFORMED "MALFORMED KV PAIR\n"
+#define TCP_MSG_ERROR_MISSING_CREDENTIALS "MISSING SSID OR PSK\n"
+#define TCP_MSG_ERROR_SAVE_FAILED "FAILED TO SAVE SETTINGS\n"
 #define TCP_MSG_OK "OK\n"
 #define MAX_KV_PAIRS 4
 
@@ -50,8 +55,36 @@ static void send_msg(int *client_sock, const char *msg)
     safe_send(client_sock, msg, strlen(msg));
 }
 
+/*
+ * Persist the Wi-Fi credentials. The two keys are written one after the
+ * other, so a power loss in between can leave the new SSID with the old PSK.
+ */
+static int save_wifi_settings(const struct kv_pair *ssid, const struct kv_pair *psk)
+{
+    int ret = 0;
+
+    ret = settings_save_one(WIFI_SETTINGS_KEY_SSID, ssid->value, ssid->value_len);
+    if (ret != 0)
+    {
+        LOG_ERR("Failed to save '%s' (%d)", WIFI_SETTINGS_KEY_SSID, ret);
+        return ret;
+    }
+
+    /* An empty PSK (open network) is stored with length 0, which deletes the key. */
+    ret = settings_save_one(WIFI_SETTINGS_KEY_PSK, psk->value, psk->value_len);
+    if (ret != 0)
+    {
+        LOG_ERR("Failed to save '%s' (%d)", WIFI_SETTINGS_KEY_PSK, ret);
+        return ret;
+    }
+
+    return 0;
+}
+
 static void process_client(int *client_sock)
 {
+    const struct kv_pair *ssid = NULL;
+    const struct kv_pair *psk = NULL;
     ssize_t received = 0;
     uint16_t message_len = 0;
     size_t kv_pairs_count = 0;
@@ -119,6 +152,25 @@ static void process_client(int *client_sock)
         LOG_INF("%s: %s", (const char *)config_kv_pair[i].key, (const char *)config_kv_pair[i].value);
     }
 
+    /* Only ssid and psk are used; any other keys are ignored. */
+    ssid = kv_find(config_kv_pair, kv_pairs_count, WIFI_SETTINGS_KEY_SSID);
+    psk = kv_find(config_kv_pair, kv_pairs_count, WIFI_SETTINGS_KEY_PSK);
+
+    /* An empty SSID counts as missing: saving it would delete the stored one. */
+    if (ssid == NULL || ssid->value_len == 0 || psk == NULL)
+    {
+        LOG_ERR("Request is missing '%s' or '%s'", WIFI_SETTINGS_KEY_SSID, WIFI_SETTINGS_KEY_PSK);
+        send_msg(client_sock, TCP_MSG_ERROR_MISSING_CREDENTIALS);
+        return;
+    }
+
+    if (save_wifi_settings(ssid, psk) != 0)
+    {
+        send_msg(client_sock, TCP_MSG_ERROR_SAVE_FAILED);
+        return;
+    }
+
+    LOG_INF("Saved Wi-Fi settings for network %s", (const char *)ssid->value);
     send_msg(client_sock, TCP_MSG_OK);
 }
 
@@ -170,6 +222,17 @@ void tcp_server_start(void)
     };
     int server_socket;
     int result = 0;
+
+    /*
+     * main also initializes settings, but this thread can start first.
+     * The call is a no-op once settings are initialized. If it fails,
+     * saving reports an error to the client.
+     */
+    result = settings_subsys_init();
+    if (result != 0)
+    {
+        LOG_ERR("Failed to initialize settings (%d)", result);
+    }
 
     while (1)
     {

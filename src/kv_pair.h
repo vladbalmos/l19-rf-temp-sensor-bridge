@@ -18,6 +18,9 @@ struct kv_pair
 
 void kv_pair_init(struct kv_pair *pairs, size_t pairs_count);
 
+/* Return the pair whose key equals the NUL-terminated key, or NULL if there is none. */
+const struct kv_pair *kv_find(const struct kv_pair *pairs, size_t pairs_count, const char *key);
+
 /*
  * Parse "key:value" lines separated by '\n' into pairs.
  *

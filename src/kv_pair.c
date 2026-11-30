@@ -22,6 +22,28 @@ static bool kv_has_key(const struct kv_pair *pairs, size_t count, const uint8_t 
     return false;
 }
 
+const struct kv_pair *kv_find(const struct kv_pair *pairs, size_t pairs_count, const char *key)
+{
+    size_t key_len = 0;
+
+    if (pairs == NULL || key == NULL)
+    {
+        return NULL;
+    }
+
+    key_len = strlen(key);
+
+    for (size_t i = 0; i < pairs_count; i++)
+    {
+        if (pairs[i].key_len == key_len && memcmp(pairs[i].key, key, key_len) == 0)
+        {
+            return &pairs[i];
+        }
+    }
+
+    return NULL;
+}
+
 int kv_parse(struct kv_pair *pairs, size_t *found_pairs, const size_t max_pairs, const uint8_t *raw_data, size_t raw_data_len)
 {
     const uint8_t *line = raw_data;
