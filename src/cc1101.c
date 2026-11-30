@@ -260,6 +260,71 @@ int cc1101_read_rssi_dbm(int *dbm)
     return ret;
 }
 
+struct cc1101_reg_value
+{
+    uint8_t addr;
+    uint8_t value;
+};
+
+/*
+ * OOK receive in asynchronous serial mode. Registers not listed keep their
+ * reset values. Base values follow SmartRF Studio's 433 MHz settings, with
+ * the AGC set up for OOK as in TI design note DN022.
+ */
+static const struct cc1101_reg_value ook_rx_regs[] = {
+    /* GDO2 outputs the demodulated data: high while a carrier is received. */
+    {CC1101_IOCFG2, CC1101_GDO_SERIAL_DATA},
+    /* Stop the 135 kHz clock on GDO0. It is only noise next to the receiver. */
+    {CC1101_IOCFG0, CC1101_GDO_HW_0},
+    /* PKT_FORMAT = 3 (asynchronous serial), no CRC, infinite length. */
+    {CC1101_PKTCTRL0, 0x32},
+    /* IF frequency 152 kHz. */
+    {CC1101_FSCTRL1, 0x06},
+    /*
+     * Receive bandwidth 325 kHz (CHANBW_E = 1, CHANBW_M = 1). Wide on purpose:
+     * cheap sensors use SAW resonators that can be 100 kHz or more off.
+     * DRATE_E = 7 with MDMCFG3 = 0x83 is 4.8 kBaud, well above the sensor's
+     * fastest feature (a ~0.5 ms pulse).
+     */
+    {CC1101_MDMCFG4, 0x57},
+    {CC1101_MDMCFG3, 0x83},
+    /* DC blocking filter on, MOD_FORMAT = 3 (ASK/OOK), no Manchester, no sync word. */
+    {CC1101_MDMCFG2, 0x30},
+    /* Calibrate automatically when going from IDLE to RX. */
+    {CC1101_MCSM0, 0x18},
+    /*
+     * AGC: all gain settings allowed, target amplitude 33 dB, OOK decision
+     * boundary 8 dB. Raising FILTER_LENGTH (AGCCTRL0 bits 1:0) to 12 or
+     * 16 dB makes the output quieter between packets at some cost in range.
+     */
+    {CC1101_AGCCTRL2, 0x03},
+    {CC1101_AGCCTRL1, 0x00},
+    {CC1101_AGCCTRL0, 0x91},
+    /* Synthesizer calibration and test settings from SmartRF Studio. */
+    {CC1101_FSCAL3, 0xE9},
+    {CC1101_FSCAL2, 0x2A},
+    {CC1101_FSCAL1, 0x00},
+    {CC1101_FSCAL0, 0x1F},
+    {CC1101_TEST2, 0x81},
+    {CC1101_TEST1, 0x35},
+    {CC1101_TEST0, 0x09},
+};
+
+int cc1101_configure_ook_rx(void)
+{
+    int ret = cc1101_reset();
+
+    for (size_t i = 0; ret == 0 && i < ARRAY_SIZE(ook_rx_regs); i++)
+    {
+        ret = cc1101_write_reg(ook_rx_regs[i].addr, ook_rx_regs[i].value);
+    }
+    if (ret == 0)
+    {
+        ret = cc1101_set_frequency(CC1101_DEFAULT_FREQ_HZ);
+    }
+    return ret;
+}
+
 int cc1101_gdo0_get(void)
 {
     return gpio_pin_get_dt(&cc1101_gdo0);
@@ -268,6 +333,28 @@ int cc1101_gdo0_get(void)
 int cc1101_gdo2_get(void)
 {
     return gpio_pin_get_dt(&cc1101_gdo2);
+}
+
+int cc1101_gdo2_irq_enable(struct gpio_callback *cb, gpio_callback_handler_t handler)
+{
+    int ret;
+
+    gpio_init_callback(cb, handler, BIT(cc1101_gdo2.pin));
+    ret = gpio_add_callback_dt(&cc1101_gdo2, cb);
+    if (ret == 0)
+    {
+        ret = gpio_pin_interrupt_configure_dt(&cc1101_gdo2, GPIO_INT_EDGE_BOTH);
+    }
+    return ret;
+}
+
+int cc1101_gdo2_irq_disable(struct gpio_callback *cb)
+{
+    int ret = gpio_pin_interrupt_configure_dt(&cc1101_gdo2, GPIO_INT_DISABLE);
+
+    /* Removing a callback that was never added returns an error; ignore it. */
+    gpio_remove_callback_dt(&cc1101_gdo2, cb);
+    return ret;
 }
 
 int cc1101_measure_gdo0_hz(uint32_t window_us, uint32_t *hz)

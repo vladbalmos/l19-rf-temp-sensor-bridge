@@ -10,6 +10,7 @@
 #include "kv_pair.h"
 #include "wifi_settings.h"
 #include "cc1101.h"
+#include "rf_rx.h"
 
 LOG_MODULE_REGISTER(l19_rf_temp_sensor);
 
@@ -67,6 +68,11 @@ int main(void)
     if (ret != 0)
     {
         LOG_ERR("CC1101 init failed (%d), try 'cc1101 selftest'", ret);
+    }
+    else
+    {
+        /* Logs its own errors; 'rx start' retries from the shell. */
+        rf_rx_start();
     }
 
     while (1)

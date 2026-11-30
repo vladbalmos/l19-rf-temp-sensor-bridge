@@ -106,6 +106,7 @@
 
 /* GDOx_CFG values used by the driver */
 #define CC1101_GDO_PLL_LOCK 0x0A
+#define CC1101_GDO_SERIAL_DATA 0x0D
 #define CC1101_GDO_CHIP_RDYN 0x29
 #define CC1101_GDO_HW_0 0x2F
 #define CC1101_GDO_CLK_XOSC_192 0x3F

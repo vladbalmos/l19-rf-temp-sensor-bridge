@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <zephyr/drivers/gpio.h>
 
 #include "cc1101_regs.h"
 
@@ -42,8 +43,20 @@ int cc1101_start_rx(void);
 int cc1101_read_rssi_dbm(int *dbm);
 int cc1101_rssi_to_dbm(uint8_t raw);
 
+/*
+ * Reset the chip and configure it to receive OOK (on-off keying) in
+ * asynchronous serial mode: the demodulated signal comes out on GDO2 as a
+ * plain high/low level and the MCU measures and decodes the pulses itself.
+ * Call cc1101_start_rx() afterwards.
+ */
+int cc1101_configure_ook_rx(void);
+
 int cc1101_gdo0_get(void);
 int cc1101_gdo2_get(void);
+
+/* Call handler on every GDO2 edge (both directions). Runs in ISR context. */
+int cc1101_gdo2_irq_enable(struct gpio_callback *cb, gpio_callback_handler_t handler);
+int cc1101_gdo2_irq_disable(struct gpio_callback *cb);
 
 /* Count rising edges on GDO0 for window_us and return the frequency. */
 int cc1101_measure_gdo0_hz(uint32_t window_us, uint32_t *hz);
