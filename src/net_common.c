@@ -19,3 +19,8 @@ void net_notify_wifi_is_up(void)
 {
     k_event_post(&net_state, NET_EVENT_WIFI_UP);
 }
+
+void net_notify_wifi_is_down(void)
+{
+    k_event_clear(&net_state, NET_EVENT_WIFI_UP);
+}

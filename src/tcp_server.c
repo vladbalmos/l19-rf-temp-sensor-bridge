@@ -50,7 +50,7 @@ static void send_msg(int *client_sock, const char *msg)
     safe_send(client_sock, msg, strlen(msg));
 }
 
-void process_client(int *client_sock)
+static void process_client(int *client_sock)
 {
     ssize_t received = 0;
     uint16_t message_len = 0;
@@ -122,10 +122,10 @@ void process_client(int *client_sock)
     send_msg(client_sock, TCP_MSG_OK);
 }
 
-void handle_clients(int *sock)
+static void handle_clients(int *sock)
 {
     struct net_sockaddr client_addr;
-    net_socklen_t client_addr_len = sizeof(client_addr);
+    net_socklen_t client_addr_len = 0;
     struct net_sockaddr_in *sin = NULL;
     struct zsock_timeval tv = {
         .tv_sec = CLIENT_RECV_TIMEOUT_S,
@@ -135,12 +135,13 @@ void handle_clients(int *sock)
 
     while (1)
     {
+        client_addr_len = sizeof(client_addr);
         client = zsock_accept(*sock, &client_addr, &client_addr_len);
 
         if (client < 0)
         {
             LOG_ERR("TCP accept error (%d)", -errno);
-            continue;
+            return;
         }
 
         if (zsock_setsockopt(client, ZSOCK_SOL_SOCKET, ZSOCK_SO_RCVTIMEO, &tv, sizeof(tv)) < 0)
@@ -162,10 +163,10 @@ void handle_clients(int *sock)
 
 void tcp_server_start(void)
 {
-    struct sockaddr_in addr = {
-        .sin_family = AF_INET,
-        .sin_port = htons(PORT),
-        .sin_addr.s_addr = htonl(INADDR_ANY),
+    struct net_sockaddr_in addr = {
+        .sin_family = NET_AF_INET,
+        .sin_port = net_htons(PORT),
+        .sin_addr.s_addr = net_htonl(NET_INADDR_ANY),
     };
     int server_socket;
     int result = 0;
@@ -176,19 +177,20 @@ void tcp_server_start(void)
         net_wait_for_wifi();
 
         LOG_INF("Starting TCP server");
-        server_socket = zsock_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        server_socket = zsock_socket(NET_AF_INET, NET_SOCK_STREAM, NET_IPPROTO_TCP);
 
         if (server_socket < 0)
         {
-            LOG_ERR("Failed to create socket: %d", errno);
+            LOG_ERR("Failed to create socket: %d", -errno);
             k_msleep(TCP_SERVER_RETRY_SLEEP_MS);
             continue;
         }
 
-        result = zsock_bind(server_socket, (struct sockaddr *)&addr, sizeof(addr));
+        result = zsock_bind(server_socket, (struct net_sockaddr *)&addr, sizeof(addr));
         if (result < 0)
         {
-            LOG_ERR("Failed to bind socket: %d", errno);
+            LOG_ERR("Failed to bind socket: %d", -errno);
+            zsock_close(server_socket);
             k_msleep(TCP_SERVER_RETRY_SLEEP_MS);
             continue;
         }
@@ -196,12 +198,15 @@ void tcp_server_start(void)
         result = zsock_listen(server_socket, 1);
         if (result < 0)
         {
-            LOG_ERR("Failed to listen: %d", errno);
+            LOG_ERR("Failed to listen: %d", -errno);
+            zsock_close(server_socket);
             k_msleep(TCP_SERVER_RETRY_SLEEP_MS);
             continue;
         }
 
         LOG_INF("Waiting for clients");
         handle_clients(&server_socket);
+        zsock_close(server_socket);
+        k_msleep(TCP_SERVER_RETRY_SLEEP_MS);
     }
 }

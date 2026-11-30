@@ -16,7 +16,7 @@ void wifi_start_ap(void)
 {
 }
 
-void wifi_connect(void)
+int wifi_connect(void)
 {
     struct net_if *iface = net_if_get_default();
     struct wifi_connect_req_params cnx_params = {0};
@@ -47,4 +47,6 @@ void wifi_connect(void)
     {
         LOG_ERR("Connection request failed with error: %d", connection_result);
     }
+
+    return connection_result;
 }
