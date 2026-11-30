@@ -21,4 +21,6 @@ src/net_common.c
 src/wifi.c 
 src/tcp_server.c 
 src/net.c
+src/cc1101.c
+src/cc1101_shell.c
 )
