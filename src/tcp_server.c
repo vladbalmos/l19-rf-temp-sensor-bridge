@@ -1,5 +1,6 @@
 #include "tcp_server.h"
 #include "net_common.h"
+#include "kv_pair.h"
 
 #include <zephyr/net/socket.h>
 #include <zephyr/logging/log.h>
@@ -11,10 +12,15 @@ LOG_MODULE_REGISTER(tcp_server);
 
 #define CLIENT_RECV_TIMEOUT_S 2
 #define CLIENT_DATA_BUFF_LEN 1024
-#define TCP_MSG_ERROR_TOO_MUCH_DATA "TOO MUCH DATA\n"
+#define TCP_MSG_ERROR_KV_TOO_LARGE "KEY VALUE PAIR IS TOO BIG\n"
+#define TCP_MSG_ERROR_KV_DUPLICATE "DUPLICATE KV PAIR\n"
+#define TCP_MSG_ERROR_KV_COUNT_EXCEEDED "KV PAIR COUNT EXCEEDED\n"
+#define TCP_MSG_ERROR_KV_MALFORMED "MALFORMED KV PAIR\n"
 #define TCP_MSG_OK "OK\n"
+#define MAX_KV_PAIRS 4
 
 static uint8_t client_buf[CLIENT_DATA_BUFF_LEN];
+static struct kv_pair config_kv_pair[MAX_KV_PAIRS];
 
 /*
  * Send the whole buffer, looping over partial sends.
@@ -38,10 +44,18 @@ static void safe_send(int *client_sock, const char *msg, size_t len)
     }
 }
 
+/* Send a NUL-terminated message. */
+static void send_msg(int *client_sock, const char *msg)
+{
+    safe_send(client_sock, msg, strlen(msg));
+}
+
 void process_client(int *client_sock)
 {
     ssize_t received = 0;
     uint16_t message_len = 0;
+    size_t kv_pairs_count = 0;
+    int kv_parse_result = 0;
 
     received = zsock_recv(*client_sock, &message_len, sizeof(message_len), ZSOCK_MSG_WAITALL);
     if (received != sizeof(message_len))
@@ -51,10 +65,10 @@ void process_client(int *client_sock)
     }
     message_len = net_ntohs(message_len);
 
+    /* No reply: the caller closes the socket. */
     if (message_len > (CLIENT_DATA_BUFF_LEN - 1))
     {
         LOG_ERR("Payload size too big: %d. Max: %d", message_len, CLIENT_DATA_BUFF_LEN - 1);
-        safe_send(client_sock, TCP_MSG_ERROR_TOO_MUCH_DATA, strlen(TCP_MSG_ERROR_TOO_MUCH_DATA));
         return;
     }
 
@@ -71,8 +85,41 @@ void process_client(int *client_sock)
     }
     client_buf[message_len] = '\0';
 
-    LOG_INF("Received: %s", client_buf);
-    safe_send(client_sock, TCP_MSG_OK, strlen(TCP_MSG_OK));
+    kv_pair_init(config_kv_pair, MAX_KV_PAIRS);
+    kv_parse_result = kv_parse(config_kv_pair, &kv_pairs_count, (size_t)MAX_KV_PAIRS, client_buf, message_len);
+
+    if (kv_parse_result < 0)
+    {
+        const char *msg = NULL;
+
+        switch (kv_parse_result)
+        {
+        case -EMSGSIZE:
+            msg = TCP_MSG_ERROR_KV_TOO_LARGE;
+            break;
+        case -EEXIST:
+            msg = TCP_MSG_ERROR_KV_DUPLICATE;
+            break;
+        case -ENOBUFS:
+            msg = TCP_MSG_ERROR_KV_COUNT_EXCEEDED;
+            break;
+        default:
+            /* -EINVAL, and any error kv_parse adds later. */
+            msg = TCP_MSG_ERROR_KV_MALFORMED;
+            break;
+        }
+
+        LOG_ERR("Failed to parse key value pairs (%d)", kv_parse_result);
+        send_msg(client_sock, msg);
+        return;
+    }
+
+    for (size_t i = 0; i < kv_pairs_count; i++)
+    {
+        LOG_INF("%s: %s", (const char *)config_kv_pair[i].key, (const char *)config_kv_pair[i].value);
+    }
+
+    send_msg(client_sock, TCP_MSG_OK);
 }
 
 void handle_clients(int *sock)
