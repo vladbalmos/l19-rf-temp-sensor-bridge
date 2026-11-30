@@ -9,6 +9,42 @@
 };
 
 /*
+ * CC1101 on SPI0 (see cc1101_pinout.md):
+ *
+ *   CC1101 pin   signal   Pico pin   GPIO
+ *   1            GND      23         GND
+ *   2            VCC      36         3V3(OUT)
+ *   3            GDO0     26         GP20
+ *   4            CSN      22         GP17
+ *   5            SCK      24         GP18
+ *   6            MOSI     25         GP19
+ *   7            MISO     21         GP16
+ *   8            GDO2     27         GP21
+ *
+ * GP17 is taken out of the SPI0 pin mux and driven as a GPIO chip select,
+ * because the CC1101 needs CSN held low for a whole multi-byte access.
+ */
+&spi0_default {
+    group1 {
+        pinmux = <SPI0_SCK_P18>, <SPI0_TX_P19>;
+    };
+};
+
+&spi0 {
+    status = "okay";
+    cs-gpios = <&gpio0 17 GPIO_ACTIVE_LOW>;
+
+    cc1101: cc1101@0 {
+        compatible = "ti,cc1101";
+        reg = <0>;
+        /* Max 6.5 MHz for burst access without extra delays. */
+        spi-max-frequency = <5000000>;
+        gdo0-gpios = <&gpio0 20 GPIO_ACTIVE_HIGH>;
+        gdo2-gpios = <&gpio0 21 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+/*
  * Flash layout (2 MB external QSPI, offsets relative to 0x10000000):
  *
  *   0x000000 - 0x0000FF  second stage bootloader (board default, read-only)

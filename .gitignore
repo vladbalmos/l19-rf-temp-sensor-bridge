@@ -176,3 +176,5 @@ $RECYCLE.BIN/
 # End of https://www.toptal.com/developers/gitignore/api/c,cmake,visualstudiocode,ninja,windows,macos,linux
 
 wifi_info.h
+
+cc1101_draft

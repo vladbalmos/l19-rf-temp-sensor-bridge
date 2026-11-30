@@ -1,0 +1,23 @@
+description: |
+  Texas Instruments CC1101 sub-1 GHz RF transceiver on an SPI bus.
+
+  The chip select must be a GPIO (cs-gpios on the parent bus). The CC1101
+  needs CSN held low for a whole multi-byte access, which the RP2040's
+  hardware chip select does not guarantee.
+
+compatible: "ti,cc1101"
+
+include: spi-device.yaml
+
+properties:
+  gdo0-gpios:
+    type: phandle-array
+    description: |
+      GDO0 output of the CC1101. After reset it outputs CLK_XOSC/192
+      (about 135 kHz with a 26 MHz crystal).
+
+  gdo2-gpios:
+    type: phandle-array
+    description: |
+      GDO2 output of the CC1101. After reset it outputs CHIP_RDYn
+      (low when the crystal oscillator is running).

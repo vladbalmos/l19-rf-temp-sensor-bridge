@@ -9,6 +9,7 @@
 #include "net.h"
 #include "kv_pair.h"
 #include "wifi_settings.h"
+// #include "cc1101.h"
 
 LOG_MODULE_REGISTER(l19_rf_temp_sensor);
 
@@ -60,6 +61,13 @@ int main(void)
         log_setting(WIFI_SETTINGS_KEY_SSID);
         log_setting(WIFI_SETTINGS_KEY_PSK);
     }
+
+    // /* Not fatal: the cc1101 shell commands stay available for debugging. */
+    // ret = cc1101_init();
+    // if (ret != 0)
+    // {
+    //     LOG_ERR("CC1101 init failed (%d), try 'cc1101 selftest'", ret);
+    // }
 
     while (1)
     {
