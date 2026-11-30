@@ -2,7 +2,9 @@
 #include "net_common.h"
 #include "kv_pair.h"
 #include "wifi_settings.h"
+#include "mqtt_settings.h"
 
+#include <stdbool.h>
 #include <string.h>
 #include <zephyr/net/socket.h>
 #include <zephyr/logging/log.h>
@@ -20,6 +22,7 @@ LOG_MODULE_REGISTER(tcp_server);
 #define TCP_MSG_ERROR_KV_COUNT_EXCEEDED "KV PAIR COUNT EXCEEDED\n"
 #define TCP_MSG_ERROR_KV_MALFORMED "MALFORMED KV PAIR\n"
 #define TCP_MSG_ERROR_MISSING_CREDENTIALS "MISSING SSID OR PSK\n"
+#define TCP_MSG_ERROR_INVALID_MQTT "INVALID MQTT HOST OR PORT\n"
 #define TCP_MSG_ERROR_SAVE_FAILED "FAILED TO SAVE SETTINGS\n"
 #define TCP_MSG_OK "OK\n"
 #define MAX_KV_PAIRS 4
@@ -81,10 +84,72 @@ static int save_wifi_settings(const struct kv_pair *ssid, const struct kv_pair *
     return 0;
 }
 
+/* True if the value is a decimal port number 1..65535 with no sign, spaces or leading zeros. */
+static bool is_valid_port(const struct kv_pair *port)
+{
+    uint32_t number = 0;
+
+    if (port->value_len == 0 || port->value_len > 5 || port->value[0] == '0')
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < port->value_len; i++)
+    {
+        if (port->value[i] < '0' || port->value[i] > '9')
+        {
+            return false;
+        }
+
+        number = number * 10 + (uint32_t)(port->value[i] - '0');
+    }
+
+    return number <= UINT16_MAX;
+}
+
+/*
+ * The MQTT keys are optional, but come as a pair: both present (non-empty
+ * host, valid port) or both absent, in which case the stored values are kept.
+ */
+static bool is_valid_mqtt_request(const struct kv_pair *host, const struct kv_pair *port)
+{
+    if (host == NULL && port == NULL)
+    {
+        return true;
+    }
+
+    /* An empty host would delete the stored key instead of setting it. */
+    return host != NULL && port != NULL && host->value_len > 0 && is_valid_port(port);
+}
+
+/* Persist the MQTT broker. Like the Wi-Fi keys, the two writes are not atomic. */
+static int save_mqtt_settings(const struct kv_pair *host, const struct kv_pair *port)
+{
+    int ret = 0;
+
+    ret = settings_save_one(MQTT_SETTINGS_KEY_HOST, host->value, host->value_len);
+    if (ret != 0)
+    {
+        LOG_ERR("Failed to save '%s' (%d)", MQTT_SETTINGS_KEY_HOST, ret);
+        return ret;
+    }
+
+    ret = settings_save_one(MQTT_SETTINGS_KEY_PORT, port->value, port->value_len);
+    if (ret != 0)
+    {
+        LOG_ERR("Failed to save '%s' (%d)", MQTT_SETTINGS_KEY_PORT, ret);
+        return ret;
+    }
+
+    return 0;
+}
+
 static void process_client(int *client_sock)
 {
     const struct kv_pair *ssid = NULL;
     const struct kv_pair *psk = NULL;
+    const struct kv_pair *mqtt_host = NULL;
+    const struct kv_pair *mqtt_port = NULL;
     ssize_t received = 0;
     uint16_t message_len = 0;
     size_t kv_pairs_count = 0;
@@ -152,15 +217,26 @@ static void process_client(int *client_sock)
         LOG_INF("%s: %s", (const char *)config_kv_pair[i].key, (const char *)config_kv_pair[i].value);
     }
 
-    /* Only ssid and psk are used; any other keys are ignored. */
+    /* Any keys other than these are ignored. */
     ssid = kv_find(config_kv_pair, kv_pairs_count, WIFI_SETTINGS_KEY_SSID);
     psk = kv_find(config_kv_pair, kv_pairs_count, WIFI_SETTINGS_KEY_PSK);
+    mqtt_host = kv_find(config_kv_pair, kv_pairs_count, MQTT_SETTINGS_KEY_HOST);
+    mqtt_port = kv_find(config_kv_pair, kv_pairs_count, MQTT_SETTINGS_KEY_PORT);
 
     /* An empty SSID counts as missing: saving it would delete the stored one. */
     if (ssid == NULL || ssid->value_len == 0 || psk == NULL)
     {
         LOG_ERR("Request is missing '%s' or '%s'", WIFI_SETTINGS_KEY_SSID, WIFI_SETTINGS_KEY_PSK);
         send_msg(client_sock, TCP_MSG_ERROR_MISSING_CREDENTIALS);
+        return;
+    }
+
+    /* Validate everything before saving anything, so a bad request changes nothing. */
+    if (!is_valid_mqtt_request(mqtt_host, mqtt_port))
+    {
+        LOG_ERR("Request needs both '%s' and '%s' (port 1-65535), or neither",
+                MQTT_SETTINGS_KEY_HOST, MQTT_SETTINGS_KEY_PORT);
+        send_msg(client_sock, TCP_MSG_ERROR_INVALID_MQTT);
         return;
     }
 
@@ -171,6 +247,17 @@ static void process_client(int *client_sock)
     }
 
     LOG_INF("Saved Wi-Fi settings for network %s", (const char *)ssid->value);
+
+    if (mqtt_host != NULL)
+    {
+        if (save_mqtt_settings(mqtt_host, mqtt_port) != 0)
+        {
+            send_msg(client_sock, TCP_MSG_ERROR_SAVE_FAILED);
+            return;
+        }
+
+        LOG_INF("Saved MQTT broker %s:%s", (const char *)mqtt_host->value, (const char *)mqtt_port->value);
+    }
     send_msg(client_sock, TCP_MSG_OK);
 }
 

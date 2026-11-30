@@ -8,8 +8,14 @@ import threading
 LENGTH_PREFIX = struct.Struct("!H")
 
 # Keys the device accepts, in the order they are sent. psk is optional and
-# defaults to an empty string (open network).
-ALLOWED_KEYS = ("ssid", "psk")
+# defaults to an empty string (open network). The MQTT keys are optional: when
+# left out, the device keeps its stored broker. mqtt_port needs mqtt_host and
+# defaults to DEFAULT_MQTT_PORT.
+ALLOWED_KEYS = ("ssid", "psk", "mqtt_host", "mqtt_port")
+DEFAULT_MQTT_PORT = 1883
+
+# The device stores values of at most this many bytes.
+MAX_VALUE_LEN = 128
 
 
 def exchange(host, port, payload, result):
@@ -28,14 +34,18 @@ def exchange(host, port, payload, result):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Send Wi-Fi configuration (ssid, optional psk) over TCP.",
+        description="Send Wi-Fi (ssid, optional psk) and optional MQTT broker "
+                    "(mqtt_host, mqtt_port) configuration over TCP.",
     )
     parser.add_argument("host")
     parser.add_argument("port", type=int)
     parser.add_argument(
         "pairs", nargs="+", metavar="KEY:VALUE",
-        help="ssid:NAME and optionally psk:PASSWORD, as KEY:VALUE pairs or "
-             "alternating KEY VALUE arguments; psk defaults to an empty string",
+        help="ssid:NAME, optionally psk:PASSWORD, and optionally "
+             "mqtt_host:HOST with mqtt_port:PORT, as KEY:VALUE pairs or "
+             "alternating KEY VALUE arguments; psk defaults to an empty string, "
+             f"mqtt_port to {DEFAULT_MQTT_PORT}; leaving out mqtt_host keeps "
+             "the broker stored on the device",
     )
     args = parser.parse_args()
 
@@ -68,9 +78,27 @@ def main():
         parser.error("ssid is required and cannot be empty")
     config.setdefault("psk", "")
 
+    if "mqtt_host" in config:
+        if not config["mqtt_host"]:
+            parser.error("mqtt_host cannot be empty")
+        port = config.get("mqtt_port", str(DEFAULT_MQTT_PORT))
+        # The device accepts plain decimal only, so reject "+80", " 80", "0x50", "080".
+        if not (port.isascii() and port.isdigit() and not port.startswith("0")
+                and int(port) <= 0xFFFF):
+            parser.error(f"mqtt_port must be a number from 1 to 65535, got {port!r}")
+        config["mqtt_port"] = port
+    elif "mqtt_port" in config:
+        parser.error("mqtt_port requires mqtt_host")
+
+    for key, value in config.items():
+        if len(value.encode("utf-8")) > MAX_VALUE_LEN:
+            parser.error(f"value for {key!r} is longer than {MAX_VALUE_LEN} bytes")
+
     # Each pair on its own line, prefixed with the body length.
     try:
-        body = "\n".join(f"{key}:{config[key]}" for key in ALLOWED_KEYS).encode("ascii")
+        body = "\n".join(
+            f"{key}:{config[key]}" for key in ALLOWED_KEYS if key in config
+        ).encode("ascii")
     except UnicodeEncodeError:
         parser.error("keys and values must be ASCII")
     if len(body) > 0xFFFF:

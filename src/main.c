@@ -9,6 +9,7 @@
 #include "net.h"
 #include "kv_pair.h"
 #include "wifi_settings.h"
+#include "mqtt_settings.h"
 #include "cc1101.h"
 #include "rf_rx.h"
 
@@ -62,6 +63,8 @@ int main(void)
     {
         log_setting(WIFI_SETTINGS_KEY_SSID);
         log_setting(WIFI_SETTINGS_KEY_PSK);
+        log_setting(MQTT_SETTINGS_KEY_HOST);
+        log_setting(MQTT_SETTINGS_KEY_PORT);
     }
 
     /* Not fatal: the cc1101 shell commands stay available for debugging. */
