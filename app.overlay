@@ -2,4 +2,32 @@
     zephyr,user {
         led-gpios = <&cyw43_gpio 0 GPIO_ACTIVE_HIGH>;
     };
+
+    chosen {
+        zephyr,settings-partition = &storage_partition;
+    };
+};
+
+/*
+ * Flash layout (2 MB external QSPI, offsets relative to 0x10000000):
+ *
+ *   0x000000 - 0x0000FF  second stage bootloader (board default, read-only)
+ *   0x000100 - 0x1EFFFF  code partition (firmware image)
+ *   0x1F0000 - 0x1FFFFF  storage partition, 64 KB (settings / NVS)
+ *
+ * The code partition is shrunk so the linker fails the build if the firmware
+ * ever grows into the storage area, instead of silently overlapping it.
+ */
+&code_partition {
+    reg = <0x100 (0x1F0000 - 0x100)>;
+};
+
+&flash0 {
+    partitions {
+        storage_partition: partition@1f0000 {
+            compatible = "zephyr,mapped-partition";
+            reg = <0x1F0000 0x10000>;
+            label = "storage";
+        };
+    };
 };
