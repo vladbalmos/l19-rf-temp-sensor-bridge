@@ -39,6 +39,21 @@ device (power-cycle it, or `kernel reboot cold` from the shell) to leave AP
 mode and join the configured network. Nothing is published over MQTT while in
 AP mode.
 
+### Indicator LED (GP14, pin 19)
+
+An LED on GP14, physical pin 19 (active high, through a resistor to GND)
+shows the network state:
+
+| LED                       | Meaning                                         |
+|---------------------------|-------------------------------------------------|
+| toggles every 1 s         | joining the Wi-Fi network, or starting the AP   |
+| toggles every 500 ms      | access point running (setup mode)               |
+| off                       | connected, with an IP address                   |
+| 100 ms flash              | a new sensor reading was decoded                |
+
+The timings are in [src/indicator_led.h](src/indicator_led.h), the pin in
+[app.overlay](app.overlay).
+
 ### Sending settings: `scripts/configure.py`
 
 ```powershell

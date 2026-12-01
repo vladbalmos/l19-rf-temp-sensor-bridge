@@ -2,6 +2,7 @@
 #include "wifi.h"
 #include "tcp_server.h"
 #include "net_common.h"
+#include "indicator_led.h"
 
 #include <errno.h>
 
@@ -49,6 +50,7 @@ static void net_wifi_event_handler(struct net_mgmt_event_callback *cb, uint64_t 
         {
             LOG_ERR("Failed to connect to %s. Error: %d", creds.ssid, status->status);
             wifi_connected = false;
+            indicator_led_set_mode(INDICATOR_LED_CONNECTING);
             k_sem_give(&wait_for_disconnect);
         }
         else
@@ -74,6 +76,7 @@ static void net_wifi_event_handler(struct net_mgmt_event_callback *cb, uint64_t 
 
         LOG_INF("Disconnected from %s (reason %d)", creds.ssid, status->status);
         wifi_connected = false;
+        indicator_led_set_mode(INDICATOR_LED_CONNECTING);
         k_sem_give(&wait_for_disconnect);
         break;
     }
@@ -102,11 +105,20 @@ static void net_l4_event_handler(struct net_mgmt_event_callback *cb, uint64_t mg
         }
 
         LOG_INF("Network ready, IP address %s", addr_str);
+        /* AP mode sets its own LED pattern once the access point is up. */
+        if (!net_is_ap_mode())
+        {
+            indicator_led_set_mode(INDICATOR_LED_CONNECTED);
+        }
         net_notify_wifi_is_up();
         break;
     }
     case NET_EVENT_L4_DISCONNECTED:
         LOG_INF("Network lost");
+        if (!net_is_ap_mode())
+        {
+            indicator_led_set_mode(INDICATOR_LED_CONNECTING);
+        }
         net_notify_wifi_is_down();
         break;
     default:
@@ -117,6 +129,8 @@ static void net_l4_event_handler(struct net_mgmt_event_callback *cb, uint64_t mg
 /* Keep connecting to the stored network; reconnect after every failure or disconnect. */
 static void run_station(void)
 {
+    indicator_led_set_mode(INDICATOR_LED_CONNECTING);
+
     while (1)
     {
         /* A rejected request produces no Wi-Fi event, so don't wait on the semaphore. */
@@ -138,10 +152,14 @@ static void run_station(void)
  */
 static void run_ap(void)
 {
+    indicator_led_set_mode(INDICATOR_LED_CONNECTING);
+
     while (wifi_start_ap() != 0)
     {
         k_msleep(NET_AP_RETRY_SLEEP_MS);
     }
+
+    indicator_led_set_mode(INDICATOR_LED_AP);
 }
 
 void net_start(void)

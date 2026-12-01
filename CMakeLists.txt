@@ -15,7 +15,8 @@ find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(l19-rf-temp-sensor LANGUAGES C)
 
 target_sources(app PRIVATE src/main.c 
-src/status_led.c 
+src/status_led.c
+src/indicator_led.c
 src/kv_pair.c
 src/net_common.c 
 src/wifi.c 

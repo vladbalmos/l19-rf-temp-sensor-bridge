@@ -24,6 +24,7 @@
  */
 
 #include "rf_rx.h"
+#include "indicator_led.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -329,6 +330,9 @@ static void handle_row(const struct row *row)
         char temp[16];
         char humidity[24];
         char rssi[16];
+
+        /* Once per transmission; the sensor's repeated copies don't flash again. */
+        indicator_led_flash();
 
         format_temp(temp, sizeof(temp), reading.temp_dc);
         format_humidity(humidity, sizeof(humidity), reading.humidity);
