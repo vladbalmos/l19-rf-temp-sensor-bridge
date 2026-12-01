@@ -122,10 +122,8 @@ Home Assistant discovers an "L19 RF receiver" device and one "GT-WT02 channel
 N" device per channel heard, under the default `homeassistant/` prefix. A
 channel's entities go unavailable after 10 minutes without a reading.
 
-> While no `mqtt_host` is stored, the firmware currently falls back to a
-> hard-coded broker, `192.168.1.25:1883` (`MQTT_FALLBACK_HOST` in
-> [src/mqtt_publisher.c](src/mqtt_publisher.c)). Remove that define to
-> publish only to a configured broker.
+Nothing is published until `mqtt_host` is configured; `mqtt status` then
+shows `no broker configured`, and readings received meanwhile are discarded.
 
 ## Shell
 

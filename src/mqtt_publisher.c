@@ -35,11 +35,6 @@
 
 LOG_MODULE_REGISTER(mqtt_publisher, LOG_LEVEL_INF);
 
-/*
- * TEMPORARY: broker used while no mqtt_host is stored. Remove this define
- * to publish only when a host has been configured.
- */
-#define MQTT_FALLBACK_HOST "192.168.1.25"
 #define MQTT_DEFAULT_PORT "1883"
 
 #define TOPIC_ROOT "l19rf"
@@ -191,11 +186,7 @@ static bool load_broker(void)
 
     if (!load_setting(MQTT_SETTINGS_KEY_HOST, new_host, sizeof(new_host)))
     {
-#ifdef MQTT_FALLBACK_HOST
-        strcpy(new_host, MQTT_FALLBACK_HOST);
-#else
         return false;
-#endif
     }
 
     if (!load_setting(MQTT_SETTINGS_KEY_PORT, new_port, sizeof(new_port)))
