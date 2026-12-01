@@ -10,7 +10,8 @@
  * The ISR measures how long each high/low level lasted and feeds the
  * GT-WT02 pulse demodulator. Rows with a plausible length go through a
  * message queue to a thread, which checks the checksum, drops the repeated
- * copies of a transmission and logs new readings.
+ * copies of a transmission and logs new readings. Once a transmission is
+ * over, its reading goes to the callback set with rf_rx_set_reading_cb().
  *
  * Signal strength: the CC1101's RSSI register is live, so it shows the
  * sensor only while a pulse is on the air and the noise floor in the gaps.
@@ -100,6 +101,9 @@ static bool raw_capture_valid;
 static struct k_spinlock data_lock;
 static bool running;
 static bool have_latest;
+/* latest has not been handed to reading_cb yet. Only the decoding thread touches it. */
+static bool latest_pending;
+static rf_rx_reading_cb_t volatile reading_cb;
 static struct rf_rx_reading latest;
 static uint64_t latest_frame;
 static int64_t latest_time;
@@ -251,6 +255,16 @@ static void format_humidity(char *buf, size_t len, uint8_t humidity)
     }
 }
 
+static void emit_reading(const struct rf_rx_reading *reading)
+{
+    rf_rx_reading_cb_t cb = reading_cb;
+
+    if (cb != NULL)
+    {
+        cb(reading);
+    }
+}
+
 static void handle_row(const struct row *row)
 {
     struct gt_wt02_reading reading;
@@ -258,6 +272,9 @@ static void handle_row(const struct row *row)
     uint64_t frame = gt_wt02_frame(row->bits);
     int64_t now = k_uptime_get();
     bool is_new = false;
+    /* A different frame ends the previous transmission early. */
+    struct rf_rx_reading finished;
+    bool have_finished = false;
 
     K_SPINLOCK(&data_lock)
     {
@@ -285,15 +302,26 @@ static void handle_row(const struct row *row)
             }
             else
             {
+                if (latest_pending)
+                {
+                    finished = latest;
+                    have_finished = true;
+                }
                 latest.sensor = reading;
                 latest.rssi_dbm = row->rssi_dbm;
                 latest.copies = 1;
                 latest_frame = frame;
                 have_latest = true;
+                latest_pending = true;
                 is_new = true;
             }
             latest_time = now;
         }
+    }
+
+    if (have_finished)
+    {
+        emit_reading(&finished);
     }
 
     if (is_new)
@@ -324,8 +352,40 @@ static void rf_rx_thread(void *p1, void *p2, void *p3)
 
     for (;;)
     {
-        k_msgq_get(&row_queue, &row, K_FOREVER);
-        handle_row(&row);
+        k_timeout_t timeout = K_FOREVER;
+        bool pending = false;
+        int64_t last_copy = 0;
+
+        K_SPINLOCK(&data_lock)
+        {
+            pending = latest_pending;
+            last_copy = latest_time;
+        }
+
+        /* The transmission is over once no copy arrived for the repeat window. */
+        if (pending)
+        {
+            int64_t left = last_copy + REPEAT_WINDOW_MS - k_uptime_get();
+
+            if (left <= 0)
+            {
+                struct rf_rx_reading finished;
+
+                K_SPINLOCK(&data_lock)
+                {
+                    finished = latest;
+                    latest_pending = false;
+                }
+                emit_reading(&finished);
+                continue;
+            }
+            timeout = K_MSEC(left);
+        }
+
+        if (k_msgq_get(&row_queue, &row, timeout) == 0)
+        {
+            handle_row(&row);
+        }
     }
 }
 
@@ -383,6 +443,11 @@ int rf_rx_stop(void)
     k_mutex_unlock(&control_lock);
 
     return ret != 0 ? ret : idle_ret;
+}
+
+void rf_rx_set_reading_cb(rf_rx_reading_cb_t cb)
+{
+    reading_cb = cb;
 }
 
 int rf_rx_get_latest(struct rf_rx_reading *reading, int64_t *age_ms)

@@ -25,6 +25,17 @@ struct rf_rx_reading
     uint8_t copies;
 };
 
+/*
+ * Called once per transmission with its final reading: copies and rssi_dbm
+ * cover every copy received. That is REPEAT_WINDOW_MS after the last copy,
+ * or earlier when a different frame (another sensor) arrives first.
+ * Runs on the receiver thread, so it must not block.
+ */
+typedef void (*rf_rx_reading_cb_t)(const struct rf_rx_reading *reading);
+
+/* Set the callback for finished readings (NULL to remove it). */
+void rf_rx_set_reading_cb(rf_rx_reading_cb_t cb);
+
 /* Configure the CC1101 for OOK, enter RX and start decoding. */
 int rf_rx_start(void);
 

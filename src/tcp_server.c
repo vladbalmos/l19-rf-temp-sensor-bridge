@@ -3,6 +3,7 @@
 #include "kv_pair.h"
 #include "wifi_settings.h"
 #include "mqtt_settings.h"
+#include "mqtt_publisher.h"
 
 #include <stdbool.h>
 #include <string.h>
@@ -257,6 +258,7 @@ static void process_client(int *client_sock)
         }
 
         LOG_INF("Saved MQTT broker %s:%s", (const char *)mqtt_host->value, (const char *)mqtt_port->value);
+        mqtt_publisher_reconnect();
     }
     send_msg(client_sock, TCP_MSG_OK);
 }

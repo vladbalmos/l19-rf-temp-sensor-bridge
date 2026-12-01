@@ -12,6 +12,7 @@
 #include "mqtt_settings.h"
 #include "cc1101.h"
 #include "rf_rx.h"
+#include "mqtt_publisher.h"
 
 LOG_MODULE_REGISTER(l19_rf_temp_sensor);
 
@@ -75,6 +76,7 @@ int main(void)
     }
     else
     {
+        rf_rx_set_reading_cb(mqtt_publisher_submit);
         /* Logs its own errors; 'rx start' retries from the shell. */
         rf_rx_start();
     }

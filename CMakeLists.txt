@@ -25,4 +25,5 @@ src/cc1101.c
 src/cc1101_shell.c
 src/gt_wt02.c
 src/rf_rx.c
+src/mqtt_publisher.c
 )
