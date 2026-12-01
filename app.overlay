@@ -3,6 +3,12 @@
         led-gpios = <&cyw43_gpio 0 GPIO_ACTIVE_HIGH>;
         /* External Wi-Fi / RX indicator LED on GP14 (physical pin 19), see src/indicator_led.h. */
         indicator-led-gpios = <&gpio0 14 GPIO_ACTIVE_HIGH>;
+        /*
+         * Factory-reset button on GP13 (physical pin 17), see src/reset_button.c.
+         * Button to 3V3(OUT), 10k pull-down to GND: pressed reads high. The
+         * internal pull-down keeps the pin low if the external one is missing.
+         */
+        reset-button-gpios = <&gpio0 13 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
     };
 
     chosen {

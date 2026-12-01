@@ -28,4 +28,6 @@ src/gt_wt02.c
 src/rf_rx.c
 src/mqtt_publisher.c
 src/settings_shell.c
+src/settings_erase.c
+src/reset_button.c
 )

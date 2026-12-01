@@ -111,6 +111,16 @@ device waits at most 2 seconds for data.
 reboot the device has no Wi-Fi network and starts the setup access point
 again.
 
+The same works without a shell: hold the reset button for 5 seconds. The
+device erases every setting and reboots on its own into the setup access
+point. Releasing earlier cancels it.
+
+The button sits on GP13, physical pin 17, wired between the pin and
+**3V3(OUT) (pin 36)**, with a 10 kΩ pull-down to GND and an optional 100 nF
+across the button. Do not connect it to 5 V (VBUS/VSYS): the RP2040's pins are
+not 5 V tolerant. A button held down at boot is ignored until it has been
+released once.
+
 ## MQTT
 
 `<gw>` is the device's MAC address in lowercase hex.
