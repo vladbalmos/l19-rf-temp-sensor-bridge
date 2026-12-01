@@ -39,7 +39,7 @@ device (power-cycle it, or `kernel reboot cold` from the shell) to leave AP
 mode and join the configured network. Nothing is published over MQTT while in
 AP mode.
 
-### Indicator LED (GP14, pin 19)
+### Status LED (GP14, pin 19)
 
 An LED on GP14, physical pin 19 (active high, through a resistor to GND)
 shows the network state:
@@ -53,8 +53,10 @@ shows the network state:
 
 The double blink is 100 ms on, 100 ms off, 100 ms on, 1000 ms off.
 
-The timings are in [src/indicator_led.h](src/indicator_led.h), the pin in
+The timings are in [src/status_led.h](src/status_led.h), the pin in
 [app.overlay](app.overlay).
+
+`led off` in the [shell](#shell) turns the LED off until the next reboot.
 
 ### Sending settings: `scripts/configure.py`
 
@@ -177,6 +179,16 @@ Besides the custom commands below, the standard Zephyr commands are enabled:
 The running device keeps using the values already loaded (the current Wi-Fi
 connection, the broker until its next reconnect). Reboot to apply:
 `kernel reboot cold`.
+
+### `led` — status LED
+
+| Command      | Description |
+|--------------|-------------|
+| `led off`    | Turn the status LED off until the next reboot. |
+| `led on`     | Turn it back on; it shows the current state immediately. |
+| `led status` | Show whether the LED is enabled. |
+
+The setting is not stored: the LED is always on after a reboot.
 
 ### `mqtt` — MQTT publisher
 
