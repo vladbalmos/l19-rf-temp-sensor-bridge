@@ -260,6 +260,12 @@ static void process_client(int *client_sock)
         LOG_INF("Saved MQTT broker %s:%s", (const char *)mqtt_host->value, (const char *)mqtt_port->value);
         mqtt_publisher_reconnect();
     }
+
+    if (net_is_ap_mode())
+    {
+        /* The Wi-Fi mode is only chosen at boot. */
+        LOG_INF("Reboot to leave AP mode and join %s", (const char *)ssid->value);
+    }
     send_msg(client_sock, TCP_MSG_OK);
 }
 

@@ -1,0 +1,30 @@
+Fix AP mode on the Pico W (CYW43439, WHD COMPONENT_WIFI5).
+
+The Zephyr AIROC driver passes whd_wifi_init_ap() a full chanspec
+(channel | 2.4 GHz band | 20 MHz bandwidth bits). The WIFI5 CH20MHZ_CHSPEC
+macro compares that whole value with 14 to pick the band, so channel 6
+(0x1006) is treated as a 5 GHz channel and the firmware rejects it with
+WHD_WLAN_BADCHAN (0x020007E4). COMPONENT_WIFI6 already decodes the band
+properly. Comparing only the channel bits works for both full chanspecs
+and the plain channel numbers the scan code passes.
+
+Known upstream: zephyrproject-rtos/zephyr#104719 (closed as not planned)
+and PR #123762, which fixes the caller in drivers/wifi/infineon/airoc_wifi.c
+instead. Once that is in the Zephyr version you use, drop this patch.
+
+Apply in modules/hal/infineon of the Zephyr workspace (again after west update):
+  git apply <this file>
+
+diff --git a/whd-expansion/WHD/COMPONENT_WIFI5/src/include/whd_chip_constants.h b/whd-expansion/WHD/COMPONENT_WIFI5/src/include/whd_chip_constants.h
+index b0ec342..b3b327a 100644
+--- a/whd-expansion/WHD/COMPONENT_WIFI5/src/include/whd_chip_constants.h
++++ b/whd-expansion/WHD/COMPONENT_WIFI5/src/include/whd_chip_constants.h
+@@ -86,7 +86,7 @@ typedef enum chip_var
+ #define CH20MHZ_CHSPEC(chspec)          (chanspec_t)( (chanspec_t)CHSPEC_CHANNEL(chspec) | \
+                                                       GET_C_VAR(whd_driver, CHANSPEC_BW_20) | \
+                                                       GET_C_VAR(whd_driver, CHANSPEC_CTL_SB_NONE) | \
+-                                                      (((chspec)<=CH_MAX_2G_CHANNEL) ? GET_C_VAR(whd_driver, CHANSPEC_BAND_2G) \
++                                                      ((CHSPEC_CHANNEL(chspec)<=CH_MAX_2G_CHANNEL) ? GET_C_VAR(whd_driver, CHANSPEC_BAND_2G) \
+                                                        :GET_C_VAR(whd_driver, CHANSPEC_BAND_5G)))
+ #define CH_70MHZ_APART              14
+ #define CH_50MHZ_APART              10

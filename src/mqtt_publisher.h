@@ -41,7 +41,8 @@
  * while the sensor shows LL / HH. Two sensors on the same channel share one
  * device; the Sensor ID entity shows which one sent the last reading.
  *
- * The thread starts by itself and waits for the network.
+ * The thread starts by itself and waits for the network. In AP mode (no
+ * Wi-Fi network configured) it publishes nothing.
  */
 
 /* Queue a reading for publishing. Never blocks; fits rf_rx_set_reading_cb(). */

@@ -78,6 +78,7 @@ enum pub_state
     PUB_CONNECTING,
     PUB_CONNECTED,
     PUB_RETRY_WAIT,
+    PUB_AP_MODE,
 };
 
 struct queued_reading
@@ -138,6 +139,8 @@ static const char *state_str(enum pub_state s)
         return "connected";
     case PUB_RETRY_WAIT:
         return "waiting to retry";
+    case PUB_AP_MODE:
+        return "disabled (AP mode)";
     default:
         return "?";
     }
@@ -717,6 +720,16 @@ static void mqtt_publisher_thread(void *p1, void *p2, void *p3)
     {
         set_state(PUB_WAITING_NETWORK, 0);
         net_wait_for_wifi();
+
+        /* The AP has no route to a broker. The mode only changes on reboot, so stop here. */
+        if (net_is_ap_mode())
+        {
+            LOG_INF("AP mode: MQTT publishing disabled");
+            set_state(PUB_AP_MODE, 0);
+            k_msgq_purge(&reading_queue);
+            return;
+        }
+
         atomic_clear(&reconnect_requested);
 
         if (!load_broker())
@@ -774,6 +787,12 @@ void mqtt_publisher_submit(const struct rf_rx_reading *reading)
         .reading = *reading,
         .received_ms = k_uptime_get(),
     };
+
+    /* Nothing publishes in AP mode; don't fill the queue and count drops. */
+    if (net_is_ap_mode())
+    {
+        return;
+    }
 
     /* Full: drop the oldest, the newest reading matters more. */
     while (k_msgq_put(&reading_queue, &item, K_NO_WAIT) != 0)
