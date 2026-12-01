@@ -46,10 +46,12 @@ shows the network state:
 
 | LED                       | Meaning                                         |
 |---------------------------|-------------------------------------------------|
-| toggles every 1 s         | joining the Wi-Fi network, or starting the AP   |
-| toggles every 500 ms      | access point running (setup mode)               |
+| toggles every 500 ms      | joining the Wi-Fi network, or starting the AP   |
+| double blink, 1 s pause   | access point running (setup mode)               |
 | off                       | connected, with an IP address                   |
 | 100 ms flash              | a new sensor reading was decoded                |
+
+The double blink is 100 ms on, 100 ms off, 100 ms on, 1000 ms off.
 
 The timings are in [src/indicator_led.h](src/indicator_led.h), the pin in
 [app.overlay](app.overlay).
