@@ -16,6 +16,19 @@
 };
 
 /*
+ * Shell/console UART0 RX on GP1. The board pinctrl leaves it without a pull,
+ * so with the debug probe unplugged the pin floats and the UART reads noise
+ * as a stream of junk bytes ("shell_uart: RX ring buffer full." floods, and
+ * the junk is fed to the UART shell as input). A pull-up holds the line at
+ * the UART idle level; the probe's TX drives it normally when connected.
+ */
+&uart0_default {
+    group2 {
+        bias-pull-up;
+    };
+};
+
+/*
  * CC1101 on SPI0 (see cc1101_pinout.md):
  *
  *   CC1101 pin   signal   Pico pin   GPIO
