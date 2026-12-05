@@ -65,8 +65,14 @@ The timings are in [src/status_led.h](src/status_led.h), the pin in
 ### Sending settings: `scripts/configure.py`
 
 ```powershell
-python scripts/configure.py 192.168.4.1 3000 ssid:MyNetwork psk:MyPassword mqtt_host:192.168.1.10 mqtt_port:1883
+python scripts/configure.py ssid:MyNetwork psk:MyPassword mqtt_host:192.168.1.10 mqtt_port:1883
 ```
+
+The device address and port come first and are optional. They default to
+`192.168.4.1` and `3000`, where the device listens in setup access point
+mode, so leave them out when your computer is joined to `l19_rf_receiver`.
+The port can only be given after the address
+(`python scripts/configure.py 192.168.1.50 3000 ssid:...`).
 
 Pairs can also be given as alternating arguments
 (`ssid MyNetwork psk MyPassword`). The script checks the values before

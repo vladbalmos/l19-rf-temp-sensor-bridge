@@ -17,6 +17,17 @@ DEFAULT_MQTT_PORT = 1883
 # The device stores values of at most this many bytes.
 MAX_VALUE_LEN = 128
 
+# Where the device listens while it runs its setup access point: its own AP
+# address (WIFI_AP_ADDR in src/wifi.h) and the TCP server port (PORT in
+# src/tcp_server.c).
+DEFAULT_HOST = "192.168.4.1"
+DEFAULT_PORT = 3000
+
+
+def is_pair_token(token):
+    """True if token is a known key or a KEY:VALUE pair, so not a host or port."""
+    return token.split(":", 1)[0] in ALLOWED_KEYS
+
 
 def exchange(host, port, payload, result):
     try:
@@ -36,20 +47,33 @@ def main():
     parser = argparse.ArgumentParser(
         description="Send Wi-Fi (ssid, optional psk) and optional MQTT broker "
                     "(mqtt_host, mqtt_port) configuration over TCP.",
+        usage="%(prog)s [-h] [host [port]] KEY:VALUE [KEY:VALUE ...]",
     )
-    parser.add_argument("host")
-    parser.add_argument("port", type=int)
+    # host and port are optional and come first, so they are split off by hand:
+    # argparse cannot tell an optional positional from the pairs that follow it.
     parser.add_argument(
-        "pairs", nargs="+", metavar="KEY:VALUE",
-        help="ssid:NAME, optionally psk:PASSWORD, and optionally "
-             "mqtt_host:HOST with mqtt_port:PORT, as KEY:VALUE pairs or "
-             "alternating KEY VALUE arguments; psk defaults to an empty string, "
-             f"mqtt_port to {DEFAULT_MQTT_PORT}; leaving out mqtt_host keeps "
-             "the broker stored on the device",
+        "args", nargs="+", metavar="[host [port]] KEY:VALUE",
+        help=f"host defaults to {DEFAULT_HOST} and port to {DEFAULT_PORT}, "
+             "where the device listens in setup access point mode; port can "
+             "only be given after host. Then ssid:NAME, optionally "
+             "psk:PASSWORD, and optionally mqtt_host:HOST with mqtt_port:PORT, "
+             "as KEY:VALUE pairs or alternating KEY VALUE arguments; psk "
+             f"defaults to an empty string, mqtt_port to {DEFAULT_MQTT_PORT}; "
+             "leaving out mqtt_host keeps the broker stored on the device",
     )
     args = parser.parse_args()
 
-    pairs = args.pairs
+    pairs = args.args
+    device_host, device_port = DEFAULT_HOST, DEFAULT_PORT
+    if not is_pair_token(pairs[0]):
+        device_host, pairs = pairs[0], pairs[1:]
+        if pairs and not is_pair_token(pairs[0]):
+            if not (pairs[0].isascii() and pairs[0].isdigit()
+                    and 0 < int(pairs[0]) <= 0xFFFF):
+                parser.error(f"port must be a number from 1 to 65535, got {pairs[0]!r}")
+            device_port, pairs = int(pairs[0]), pairs[1:]
+    if not pairs:
+        parser.error("no KEY:VALUE pairs given; ssid is required")
     if ":" in pairs[0]:
         if any(":" not in pair for pair in pairs):
             parser.error("each pair must have the form KEY:VALUE")
@@ -107,7 +131,7 @@ def main():
     result = queue.SimpleQueue()
     # Keep the main thread responsive to Ctrl+C while Windows socket calls block.
     threading.Thread(
-        target=exchange, args=(args.host, args.port, payload, result), daemon=True,
+        target=exchange, args=(device_host, device_port, payload, result), daemon=True,
     ).start()
     while True:
         try:
