@@ -22,7 +22,9 @@
  *   M  sent because the TX button was pressed
  *   C  channel 0-2 (shown as 1-3)
  *   T  temperature, 12-bit two's complement, tenths of a degree C
- *   H  humidity in %. 10 means "LL" (below 20 %), 110 means "HH" (above 90 %)
+ *   H  humidity in %. 10 means "LL" (below 20 %), 110 means "HH" (above 90 %).
+ *      Not every unit uses HH: some send the real value above 90 % (an
+ *      outdoor Lidl unit was seen sending 93).
  *   X  checksum: sum of the first 31 bits as nibbles, modulo 64
  *
  * Some Lidl AURIO units send two extra bits in front (39 bits).
@@ -40,6 +42,9 @@
 
 #define GT_WT02_HUMIDITY_LOW 10
 #define GT_WT02_HUMIDITY_HIGH 110
+/* Real readings accepted, besides the LL/HH markers above. */
+#define GT_WT02_HUMIDITY_MIN 20
+#define GT_WT02_HUMIDITY_MAX 100
 
 /*
  * Pulse and gap limits in microseconds. The 0/1 and 1/sync splits sit in
@@ -82,6 +87,15 @@ static inline uint64_t gt_wt02_frame(uint64_t bits)
 {
     return bits & ((1ULL << GT_WT02_FRAME_BITS) - 1);
 }
+
+/* Checksum computed over the frame's first 31 bits (compare with frame & 0x3F). */
+uint8_t gt_wt02_checksum(uint64_t frame);
+
+/*
+ * Split a 37-bit frame into its fields without any checks, for logging rows
+ * that gt_wt02_decode() rejected. channel comes out as 1-4.
+ */
+void gt_wt02_unpack(uint64_t frame, struct gt_wt02_reading *out);
 
 const char *gt_wt02_result_str(enum gt_wt02_result result);
 

@@ -15,14 +15,32 @@ static unsigned int sum_nibbles(uint32_t value)
     return sum;
 }
 
+uint8_t gt_wt02_checksum(uint64_t frame)
+{
+    /*
+     * The checksum covers the first 31 bits, summed as eight nibbles. The
+     * 31 bits do not fill eight nibbles, so they are shifted left by one
+     * and the last nibble's low bit is 0.
+     */
+    return sum_nibbles((uint32_t)(frame >> 5) & ~1U) & 0x3F;
+}
+
+void gt_wt02_unpack(uint64_t frame, struct gt_wt02_reading *out)
+{
+    uint16_t temp_raw = (frame >> 13) & 0xFFF;
+
+    out->id = (frame >> 29) & 0xFF;
+    out->battery_low = (frame >> 28) & 1;
+    out->button = (frame >> 27) & 1;
+    out->channel = ((frame >> 25) & 0x3) + 1;
+    out->temp_dc = (temp_raw & 0x800) ? (int16_t)(temp_raw - 0x1000) : (int16_t)temp_raw;
+    out->humidity = (frame >> 6) & 0x7F;
+}
+
 enum gt_wt02_result gt_wt02_decode(uint64_t bits, uint8_t nbits, struct gt_wt02_reading *out)
 {
+    struct gt_wt02_reading r;
     uint64_t frame;
-    uint32_t data;
-    uint16_t temp_raw;
-    uint8_t channel;
-    uint8_t humidity;
-    int16_t temp_dc;
 
     if (nbits != GT_WT02_FRAME_BITS && nbits != GT_WT02_FRAME_BITS_LONG)
     {
@@ -35,38 +53,27 @@ enum gt_wt02_result gt_wt02_decode(uint64_t bits, uint8_t nbits, struct gt_wt02_
         return GT_WT02_ERR_ZERO;
     }
 
-    /*
-     * The checksum covers the first 31 bits, summed as eight nibbles. The
-     * 31 bits do not fill eight nibbles, so they are shifted left by one
-     * and the last nibble's low bit is 0.
-     */
-    data = (uint32_t)(frame >> 5) & ~1U;
-    if ((sum_nibbles(data) & 0x3F) != (frame & 0x3F))
+    if (gt_wt02_checksum(frame) != (frame & 0x3F))
     {
         return GT_WT02_ERR_CHECKSUM;
     }
 
-    channel = (frame >> 25) & 0x3;
-    temp_raw = (frame >> 13) & 0xFFF;
-    temp_dc = (temp_raw & 0x800) ? (int16_t)(temp_raw - 0x1000) : (int16_t)temp_raw;
-    humidity = (frame >> 6) & 0x7F;
+    gt_wt02_unpack(frame, &r);
 
     /*
      * A 6-bit checksum passes 1 in 64 random rows, so also reject values the
-     * sensor cannot send (same limits as rtl_433).
+     * sensor cannot send. Same limits as rtl_433, except humidity: rtl_433
+     * stops at 90 % (where the display shows HH), but some units send the
+     * real value above that, so up to 100 % is accepted.
      */
-    if (channel > 2 || temp_dc < -200 || temp_dc > 600 ||
-        (humidity != GT_WT02_HUMIDITY_LOW && humidity != GT_WT02_HUMIDITY_HIGH && (humidity < 20 || humidity > 90)))
+    if (r.channel > 3 || r.temp_dc < -200 || r.temp_dc > 600 ||
+        (r.humidity != GT_WT02_HUMIDITY_LOW && r.humidity != GT_WT02_HUMIDITY_HIGH &&
+         (r.humidity < GT_WT02_HUMIDITY_MIN || r.humidity > GT_WT02_HUMIDITY_MAX)))
     {
         return GT_WT02_ERR_RANGE;
     }
 
-    out->id = (frame >> 29) & 0xFF;
-    out->battery_low = (frame >> 28) & 1;
-    out->button = (frame >> 27) & 1;
-    out->channel = channel + 1;
-    out->temp_dc = temp_dc;
-    out->humidity = humidity;
+    *out = r;
     return GT_WT02_OK;
 }
 

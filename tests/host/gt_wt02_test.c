@@ -46,6 +46,12 @@ static void test_decode(void)
     /* 39 bits: two extra leading bits are ignored. */
     CHECK(gt_wt02_decode((2ULL << 37) | frame1, 39, &r) == GT_WT02_OK && r.temp_dc == 237, "39-bit row");
 
+    /* Outdoor Lidl unit, 39-bit row as captured: sends 93 % instead of HH. */
+    CHECK(gt_wt02_decode(0x0fc2031774ULL, 39, &r) == GT_WT02_OK, "93 %% row decode");
+    CHECK(r.id == 0x7e && r.channel == 2 && !r.battery_low && !r.button && r.temp_dc == 24 && r.humidity == 93,
+          "93 %% row fields id %x ch %d bat %d btn %d t %d h %d", r.id, r.channel, r.battery_low, r.button, r.temp_dc,
+          r.humidity);
+
     CHECK(gt_wt02_decode(frame1, 38, &r) == GT_WT02_ERR_LENGTH, "38 bits rejected");
     CHECK(gt_wt02_decode(0, 37, &r) == GT_WT02_ERR_ZERO, "zero rejected");
 

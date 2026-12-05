@@ -48,6 +48,14 @@ LOG_MODULE_REGISTER(rf_rx, LOG_LEVEL_INF);
 /* The ISR keeps the last RAW_LEN levels. A row this long or longer freezes a copy for 'rx raw'. */
 #define RAW_LEN 128
 #define RAW_MIN_BITS 20
+
+/*
+ * Rows this long or longer go to the decoding thread even when they are not
+ * 37/39 bits, so it can log them. Noise almost never makes this many valid
+ * bits in a row, so a long row of the wrong length means a sensor whose
+ * frame the demodulator split or merged.
+ */
+#define DIAG_MIN_BITS RAW_MIN_BITS
 #define RAW_HIGH BIT(31)
 
 /*
@@ -115,7 +123,13 @@ static struct
     uint32_t repeats;
     uint32_t bad_checksum;
     uint32_t bad_range;
+    uint32_t other_len; /* rows of DIAG_MIN_BITS+ bits that are not 37/39 */
 } stats;
+
+/* Last rejected row, so a sensor's repeated copies of it are logged once. Decoding thread only. */
+static uint64_t last_reject_bits;
+static uint8_t last_reject_nbits;
+static int64_t last_reject_time;
 
 /* ───────────────────────────── ISR ───────────────────────────── */
 
@@ -172,7 +186,7 @@ static void gdo2_edge(const struct device *port, struct gpio_callback *cb, gpio_
         }
     }
 
-    if (row.nbits == GT_WT02_FRAME_BITS || row.nbits == GT_WT02_FRAME_BITS_LONG)
+    if (row.nbits >= DIAG_MIN_BITS)
     {
         if (k_msgq_put(&row_queue, &row, K_NO_WAIT) != 0)
         {
@@ -266,6 +280,46 @@ static void emit_reading(const struct rf_rx_reading *reading)
     }
 }
 
+/*
+ * Diagnostics: say why a long row did not decode, with the fields it would
+ * have had, so a sensor that never shows up can be told apart from noise.
+ */
+static void log_rejected(const struct row *row, enum gt_wt02_result result, int64_t now)
+{
+    struct gt_wt02_reading f;
+    uint64_t frame = gt_wt02_frame(row->bits);
+    char temp[16];
+    char rssi[16];
+    bool repeat = row->bits == last_reject_bits && row->nbits == last_reject_nbits &&
+                  now - last_reject_time < REPEAT_WINDOW_MS;
+
+    last_reject_bits = row->bits;
+    last_reject_nbits = row->nbits;
+    last_reject_time = now;
+    if (repeat)
+    {
+        LOG_DBG("Same row rejected again");
+        return;
+    }
+
+    format_rssi(rssi, sizeof(rssi), row->rssi_dbm);
+
+    if (result == GT_WT02_ERR_LENGTH)
+    {
+        LOG_INF("Ignored %u-bit row %08x%08x (not 37/39 bits), RSSI %s", row->nbits, (uint32_t)(row->bits >> 32),
+                (uint32_t)row->bits, rssi);
+        return;
+    }
+
+    gt_wt02_unpack(frame, &f);
+    format_temp(temp, sizeof(temp), f.temp_dc);
+    LOG_INF("Rejected %u-bit row %02x%08x: %s. Fields: id 0x%02x ch %u %s %u%% bat %s%s, checksum %02x (calc %02x), "
+            "RSSI %s",
+            row->nbits, (uint32_t)(frame >> 32), (uint32_t)frame, gt_wt02_result_str(result), f.id, f.channel, temp,
+            f.humidity, f.battery_low ? "LOW" : "ok", f.button ? " (button)" : "", (unsigned int)(frame & 0x3F),
+            gt_wt02_checksum(frame), rssi);
+}
+
 static void handle_row(const struct row *row)
 {
     struct gt_wt02_reading reading;
@@ -279,7 +333,14 @@ static void handle_row(const struct row *row)
 
     K_SPINLOCK(&data_lock)
     {
-        stats.rows++;
+        if (result == GT_WT02_ERR_LENGTH)
+        {
+            stats.other_len++;
+        }
+        else
+        {
+            stats.rows++;
+        }
         if (result == GT_WT02_ERR_CHECKSUM)
         {
             stats.bad_checksum++;
@@ -342,7 +403,7 @@ static void handle_row(const struct row *row)
     }
     else if (result != GT_WT02_OK)
     {
-        LOG_DBG("%u-bit row rejected: %s", row->nbits, gt_wt02_result_str(result));
+        log_rejected(row, result, now);
     }
 }
 
@@ -551,6 +612,7 @@ static int cmd_stats(const struct shell *sh, size_t argc, char **argv)
     uint32_t repeats = 0;
     uint32_t bad_checksum = 0;
     uint32_t bad_range = 0;
+    uint32_t other_len = 0;
 
     ARG_UNUSED(argc);
     ARG_UNUSED(argv);
@@ -563,6 +625,7 @@ static int cmd_stats(const struct shell *sh, size_t argc, char **argv)
         repeats = stats.repeats;
         bad_checksum = stats.bad_checksum;
         bad_range = stats.bad_range;
+        other_len = stats.other_len;
     }
 
     shell_print(sh, "Receiver      %s", is_running ? "running" : "stopped");
@@ -580,6 +643,7 @@ static int cmd_stats(const struct shell *sh, size_t argc, char **argv)
     shell_print(sh, "  decoded     %u (%u were repeats)", decoded, repeats);
     shell_print(sh, "  bad checksum %u", bad_checksum);
     shell_print(sh, "  out of range %u", bad_range);
+    shell_print(sh, "Rows %d+b other %u (wrong length)", DIAG_MIN_BITS, other_len);
     shell_print(sh, "Queue drops   %u", queue_drops);
     /* Many 'pulse ended' samples mean RSSI_SETTLE_US is too long for the sensor's pulses. */
     shell_print(sh, "RSSI samples  %u (%u skipped: pulse ended before the read)", rssi_samples, rssi_late);
