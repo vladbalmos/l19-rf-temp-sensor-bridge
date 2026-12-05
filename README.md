@@ -1,4 +1,4 @@
-# l19-rf-temp-sensor
+# l19-rf-temp-sensor-bridge
 
 A 433 MHz receiver for GT-WT02 temperature/humidity sensors, built on a
 Raspberry Pi Pico W (`rpi_pico/rp2040/w`) running Zephyr, with a CC1101
