@@ -11,6 +11,313 @@
 		(company "Vlad Balmos")
 	)
 	(lib_symbols
+		(symbol "Connector_Generic:Conn_01x02"
+			(pin_names
+				(offset 1.016) hide)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(property "Reference" "J"
+				(at 0 2.54 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Conn_01x02"
+				(at 0 -5.08 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Datasheet" "~"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Description" "Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "ki_keywords" "connector"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "ki_fp_filters" "Connector*:*_1x??_*"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(symbol "Conn_01x02_1_1"
+				(rectangle
+					(start -1.27 -2.413)
+					(end 0 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 1.27)
+					(end 1.27 -3.81)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+		)
+		(symbol "Connector_Generic:Conn_01x03"
+			(pin_names
+				(offset 1.016) hide)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(property "Reference" "J"
+				(at 0 5.08 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Conn_01x03"
+				(at 0 -5.08 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Datasheet" "~"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Description" "Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "ki_keywords" "connector"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "ki_fp_filters" "Connector*:*_1x??_*"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(symbol "Conn_01x03_1_1"
+				(rectangle
+					(start -1.27 -2.413)
+					(end 0 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 2.667)
+					(end 0 2.413)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 3.81)
+					(end 1.27 -3.81)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(pin passive line
+					(at -5.08 2.54 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+		)
 		(symbol "Connector_Generic:Conn_02x04_Odd_Even"
 			(pin_names
 				(offset 1.016) hide)
@@ -2423,6 +2730,12 @@
 		(uuid "4b4825f6-97ed-46f3-9393-0e41f3cd6866")
 	)
 	(junction
+		(at 121.92 68.58)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "7c35f7d9-21cd-435c-8063-29ba87485fbc")
+	)
+	(junction
 		(at 190.5 68.58)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -2465,10 +2778,6 @@
 		(uuid "27e4b30a-95a6-45f1-b7ef-3fa065e263b0")
 	)
 	(no_connect
-		(at 147.32 119.38)
-		(uuid "29717c13-7bf8-4593-859f-514d1eb69e1a")
-	)
-	(no_connect
 		(at 127 71.12)
 		(uuid "2a827bf2-c601-486b-86c4-db1f31db9331")
 	)
@@ -2489,20 +2798,12 @@
 		(uuid "50a399f9-4132-48d5-8304-444ea8867c5b")
 	)
 	(no_connect
-		(at 144.78 119.38)
-		(uuid "596ea521-a8e9-4272-a573-5e6158876e0b")
-	)
-	(no_connect
 		(at 127 73.66)
 		(uuid "61a2609c-ab79-4e3f-b4d2-7dc28410a34e")
 	)
 	(no_connect
 		(at 127 86.36)
 		(uuid "62d0179c-6175-41aa-846b-e4bea231948f")
-	)
-	(no_connect
-		(at 127 66.04)
-		(uuid "7a7115d2-8c64-4bb8-8055-74e5eed57141")
 	)
 	(no_connect
 		(at 162.56 73.66)
@@ -2545,10 +2846,6 @@
 		(uuid "a33d689d-d621-4cb0-a1d2-9d4bfe1dfdb9")
 	)
 	(no_connect
-		(at 142.24 119.38)
-		(uuid "a42cbb80-42db-40ab-b03d-29e2b8bda030")
-	)
-	(no_connect
 		(at 127 96.52)
 		(uuid "bd9ae31f-185b-4470-9260-4b7e20ec847e")
 	)
@@ -2574,7 +2871,7 @@
 	)
 	(wire
 		(pts
-			(xy 118.11 68.58) (xy 127 68.58)
+			(xy 118.11 68.58) (xy 121.92 68.58)
 		)
 		(stroke
 			(width 0)
@@ -2704,6 +3001,16 @@
 	)
 	(wire
 		(pts
+			(xy 147.32 119.38) (xy 147.32 129.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "20fe4ee7-78b9-4bb8-aa0c-e577c6d77f29")
+	)
+	(wire
+		(pts
 			(xy 241.3 87.63) (xy 241.3 99.06)
 		)
 		(stroke
@@ -2731,6 +3038,16 @@
 			(type default)
 		)
 		(uuid "2bba973e-99de-410a-b62c-f8c4c8b05471")
+	)
+	(wire
+		(pts
+			(xy 121.92 68.58) (xy 127 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "31b1d8d0-c5ae-46c6-81a3-9a4bd9966684")
 	)
 	(wire
 		(pts
@@ -2834,6 +3151,16 @@
 	)
 	(wire
 		(pts
+			(xy 124.46 66.04) (xy 124.46 49.53)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "66b00066-42a9-42b4-8a5f-8c90b7d83e9b")
+	)
+	(wire
+		(pts
 			(xy 162.56 99.06) (xy 180.34 99.06)
 		)
 		(stroke
@@ -2871,6 +3198,16 @@
 			(type default)
 		)
 		(uuid "7f50849b-49a7-4dc8-a953-4cc19edc69f0")
+	)
+	(wire
+		(pts
+			(xy 127 66.04) (xy 124.46 66.04)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "845934ac-2d9a-4efd-bfec-b27244d19681")
 	)
 	(wire
 		(pts
@@ -2934,6 +3271,26 @@
 	)
 	(wire
 		(pts
+			(xy 144.78 119.38) (xy 144.78 129.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9b6e5300-b521-438b-aee2-b951adce5ec8")
+	)
+	(wire
+		(pts
+			(xy 142.24 119.38) (xy 142.24 129.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a28b0e52-a8b0-4a71-b32a-8c8c63b20c13")
+	)
+	(wire
+		(pts
 			(xy 179.07 71.12) (xy 179.07 81.28)
 		)
 		(stroke
@@ -2961,6 +3318,16 @@
 			(type default)
 		)
 		(uuid "abafbac2-f74b-42aa-bc41-884096a2102a")
+	)
+	(wire
+		(pts
+			(xy 121.92 49.53) (xy 121.92 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "abd56fc5-13e8-4494-a2cc-3497adeab05e")
 	)
 	(wire
 		(pts
@@ -3227,6 +3594,79 @@
 			(justify left bottom)
 		)
 		(uuid "c8952b22-91c3-42da-aea4-6e14826f9f6f")
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x03")
+		(at 144.78 134.62 90)
+		(mirror x)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "04354fed-d8f0-45b8-8e0b-d440142b84cd")
+		(property "Reference" "J2"
+			(at 139.7 133.3499 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "Debug"
+			(at 139.7 135.8899 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" ""
+			(at 144.78 134.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 144.78 134.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 144.78 134.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "3"
+			(uuid "ad043af0-4e22-4252-85f1-52aa1015ec35")
+		)
+		(pin "2"
+			(uuid "05021e32-f203-46eb-9149-0dcbcef66ec2")
+		)
+		(pin "1"
+			(uuid "f27c7848-39c0-4c3e-a667-ff8c99cb79fe")
+		)
+		(instances
+			(project ""
+				(path "/ae80dfde-1d41-492d-bd07-2b402d4aefbe"
+					(reference "J2")
+					(unit 1)
+				)
+			)
+		)
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -4744,6 +5184,76 @@
 			(project ""
 				(path "/ae80dfde-1d41-492d-bd07-2b402d4aefbe"
 					(reference "Q1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x02")
+		(at 124.46 44.45 270)
+		(mirror x)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "b7198fc3-7eff-45c7-bd0f-f8bc8efdb479")
+		(property "Reference" "J1"
+			(at 119.38 43.1799 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "UART"
+			(at 119.38 45.7199 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" ""
+			(at 124.46 44.45 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 124.46 44.45 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 124.46 44.45 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "cd48ab89-7406-4a27-a9fa-97f4fde49955")
+		)
+		(pin "2"
+			(uuid "38f56e12-9eb6-44fc-b420-31e08ca6c69a")
+		)
+		(instances
+			(project ""
+				(path "/ae80dfde-1d41-492d-bd07-2b402d4aefbe"
+					(reference "J1")
 					(unit 1)
 				)
 			)
