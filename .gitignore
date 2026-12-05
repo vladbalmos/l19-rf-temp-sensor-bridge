@@ -178,3 +178,9 @@ $RECYCLE.BIN/
 wifi_info.h
 
 cc1101_draft
+### KiCad ###
+# Automatic backups and per-user project settings
+*-backups/
+*.kicad_prl
+fp-info-cache
+*.lck
