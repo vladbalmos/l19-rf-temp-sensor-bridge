@@ -53,6 +53,10 @@ shows the network state:
 
 The double blink is 100 ms on, 100 ms off, 100 ms on, 1000 ms off.
 
+If the Wi-Fi link drops (for example the router restarts), the device
+notices within about 30 s, goes back to the 500 ms toggle and keeps trying
+to rejoin until the network is back.
+
 The timings are in [src/status_led.h](src/status_led.h), the pin in
 [app.overlay](app.overlay).
 

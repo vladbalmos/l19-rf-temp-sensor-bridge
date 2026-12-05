@@ -17,6 +17,13 @@
 #define NET_EVENT_L4_MASK (NET_EVENT_L4_CONNECTED | NET_EVENT_L4_DISCONNECTED)
 #define NET_CONNECT_RETRY_SLEEP_MS 1000
 #define NET_AP_RETRY_SLEEP_MS 5000
+/*
+ * Link check while connected: a reconnect starts after the link has been
+ * down for NET_LINK_LOST_CHECKS checks in a row (20-30 s), so a short
+ * dropout the chip recovers from by itself doesn't cost a reconnect.
+ */
+#define NET_LINK_CHECK_INTERVAL_MS 10000
+#define NET_LINK_LOST_CHECKS 3
 
 LOG_MODULE_REGISTER(net);
 
@@ -126,6 +133,42 @@ static void net_l4_event_handler(struct net_mgmt_event_callback *cb, uint64_t mg
     }
 }
 
+/*
+ * Wait until the connection attempt fails or the connection ends.
+ *
+ * The AIROC driver reports a disconnect only when we ask for one. If the
+ * access point just disappears (e.g. the router restarts), the chip loses
+ * its beacons and drops the link, but no event reaches us and the interface
+ * stays up. So poll the link state too, and once it has been down for
+ * NET_LINK_LOST_CHECKS checks in a row, disconnect ourselves: that resets
+ * the driver (it refuses to connect again until then) and its disconnect
+ * event ends the wait.
+ */
+static void wait_for_connection_end(void)
+{
+    int down_checks = 0;
+
+    while (k_sem_take(&wait_for_disconnect, K_MSEC(NET_LINK_CHECK_INTERVAL_MS)) != 0)
+    {
+        if (wifi_link_is_up())
+        {
+            down_checks = 0;
+            continue;
+        }
+
+        if (++down_checks < NET_LINK_LOST_CHECKS)
+        {
+            continue;
+        }
+
+        LOG_WRN("Wi-Fi link to %s lost, reconnecting", creds.ssid);
+        status_led_set_mode(STATUS_LED_CONNECTING);
+        /* No event comes if the request is rejected; run_station() retries the disconnect. */
+        (void)wifi_disconnect();
+        return;
+    }
+}
+
 /* Keep connecting to the stored network; reconnect after every failure or disconnect. */
 static void run_station(void)
 {
@@ -133,14 +176,24 @@ static void run_station(void)
 
     while (1)
     {
+        int ret = wifi_connect(&creds);
+
+        if (ret == -EALREADY)
+        {
+            /* The driver still holds a link we gave up on: drop it, then try again. */
+            (void)wifi_disconnect();
+            k_msleep(NET_CONNECT_RETRY_SLEEP_MS);
+            continue;
+        }
+
         /* A rejected request produces no Wi-Fi event, so don't wait on the semaphore. */
-        if (wifi_connect(&creds) != 0)
+        if (ret != 0)
         {
             k_msleep(NET_CONNECT_RETRY_SLEEP_MS);
             continue;
         }
 
-        k_sem_take(&wait_for_disconnect, K_FOREVER);
+        wait_for_connection_end();
         k_msleep(NET_CONNECT_RETRY_SLEEP_MS);
     }
 }

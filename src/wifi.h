@@ -1,6 +1,7 @@
 #ifndef WIFI_H_
 #define WIFI_H_
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include <zephyr/net/wifi.h>
@@ -32,6 +33,19 @@ int wifi_load_credentials(struct wifi_credentials *creds);
 
 /* Returns 0 if the connect request was accepted; the outcome arrives as a Wi-Fi event. */
 int wifi_connect(const struct wifi_credentials *creds);
+
+/*
+ * Leave the current network. Returns 0 if the request was accepted; the
+ * driver then reports a disconnect result event.
+ */
+int wifi_disconnect(void);
+
+/*
+ * True while the station is associated and its keys are set. Asks the
+ * driver, so it also sees a link the driver lost without reporting it
+ * (beacon loss when the access point goes away).
+ */
+bool wifi_link_is_up(void);
 
 /* Give the interface its static address, start the access point and the DHCP server. */
 int wifi_start_ap(void);

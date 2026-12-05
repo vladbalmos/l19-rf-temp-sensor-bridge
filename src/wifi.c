@@ -102,6 +102,30 @@ int wifi_connect(const struct wifi_credentials *creds)
     return connection_result;
 }
 
+int wifi_disconnect(void)
+{
+    int ret = net_mgmt(NET_REQUEST_WIFI_DISCONNECT, net_if_get_default(), NULL, 0);
+
+    if (ret != 0)
+    {
+        LOG_ERR("Disconnect request failed with error: %d", ret);
+    }
+
+    return ret;
+}
+
+bool wifi_link_is_up(void)
+{
+    struct wifi_iface_status status = {0};
+
+    if (net_mgmt(NET_REQUEST_WIFI_IFACE_STATUS, net_if_get_default(), &status, sizeof(status)) != 0)
+    {
+        return false;
+    }
+
+    return status.state == WIFI_STATE_COMPLETED;
+}
+
 /* Safe to call again after a failure: steps that already succeeded are skipped. */
 int wifi_start_ap(void)
 {
