@@ -283,6 +283,7 @@ static void emit_reading(const struct rf_rx_reading *reading)
 /*
  * Diagnostics: say why a long row did not decode, with the fields it would
  * have had, so a sensor that never shows up can be told apart from noise.
+ * Debug level: set the module to LOG_LEVEL_DBG above to see these.
  */
 static void log_rejected(const struct row *row, enum gt_wt02_result result, int64_t now)
 {
@@ -306,14 +307,14 @@ static void log_rejected(const struct row *row, enum gt_wt02_result result, int6
 
     if (result == GT_WT02_ERR_LENGTH)
     {
-        LOG_INF("Ignored %u-bit row %08x%08x (not 37/39 bits), RSSI %s", row->nbits, (uint32_t)(row->bits >> 32),
+        LOG_DBG("Ignored %u-bit row %08x%08x (not 37/39 bits), RSSI %s", row->nbits, (uint32_t)(row->bits >> 32),
                 (uint32_t)row->bits, rssi);
         return;
     }
 
     gt_wt02_unpack(frame, &f);
     format_temp(temp, sizeof(temp), f.temp_dc);
-    LOG_INF("Rejected %u-bit row %02x%08x: %s. Fields: id 0x%02x ch %u %s %u%% bat %s%s, checksum %02x (calc %02x), "
+    LOG_DBG("Rejected %u-bit row %02x%08x: %s. Fields: id 0x%02x ch %u %s %u%% bat %s%s, checksum %02x (calc %02x), "
             "RSSI %s",
             row->nbits, (uint32_t)(frame >> 32), (uint32_t)frame, gt_wt02_result_str(result), f.id, f.channel, temp,
             f.humidity, f.battery_low ? "LOW" : "ok", f.button ? " (button)" : "", (unsigned int)(frame & 0x3F),
