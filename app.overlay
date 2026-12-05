@@ -8,6 +8,14 @@
          * internal pull-down keeps the pin low if the external one is missing.
          */
         reset-button-gpios = <&gpio0 13 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+        /*
+         * Pico W on-board buck-boost (RT6154) PS pin, wired to the Wi-Fi
+         * chip's WL_GPIO1. Low (the default) is power-save mode: low quiescent
+         * current but much more output ripple at light load. High forces
+         * fixed-frequency PWM, which keeps the 3V3 rail feeding the CC1101
+         * quieter at the cost of a few mA. See main.c.
+         */
+        smps-mode-gpios = <&cyw43_gpio 1 GPIO_ACTIVE_HIGH>;
     };
 
     chosen {

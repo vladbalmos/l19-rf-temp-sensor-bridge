@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <zephyr/drivers/gpio.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/settings/settings.h>
@@ -49,8 +50,37 @@ static void log_setting(const char *key)
     LOG_INF("%s: %s", key, value);
 }
 
+/*
+ * Put the Pico W's 3V3 regulator in fixed-frequency PWM mode (see the
+ * smps-mode-gpios comment in app.overlay). The pin sits on the Wi-Fi chip,
+ * so this goes through the AIROC driver, which is up by the time main runs.
+ */
+static void smps_force_pwm(void)
+{
+    static const struct gpio_dt_spec smps_mode =
+        GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), smps_mode_gpios);
+
+    if (!gpio_is_ready_dt(&smps_mode))
+    {
+        LOG_ERR("SMPS mode pin not ready, regulator stays in power-save mode");
+        return;
+    }
+
+    int ret = gpio_pin_configure_dt(&smps_mode, GPIO_OUTPUT_ACTIVE);
+
+    if (ret != 0)
+    {
+        LOG_ERR("Failed to set SMPS PWM mode (%d)", ret);
+        return;
+    }
+
+    LOG_INF("SMPS in fixed-frequency PWM mode");
+}
+
 int main(void)
 {
+    smps_force_pwm();
+
     int ret = settings_subsys_init();
 
     if (ret != 0)
